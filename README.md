@@ -22,6 +22,45 @@ cat .sandbox/report.json
 ./tests/run_tests.sh            # the tool's own acceptance suite
 ```
 
+## Longitudinal monitor
+
+The monitor sweeps mod sources from a tab-separated subject list, runs each
+through an external command template, compares report verdicts with its local
+SQLite manifest, and writes `feed.json`, `dashboard.html`, `issue-body.md` and
+`summary.md`. State and feed files belong under `.cache/monitor/`; the workflow
+runs weekly and can also be started with `workflow_dispatch`. The scheduled
+workflow prepares the existing Wine/MinGW toolchain and discovers every
+`examples/**/*.wh.cpp` source automatically. Each source's SHA-256 is used as
+its sweep version, so edits are picked up without manually bumping a version;
+unchanged sources are skipped on later sweeps. For manual curation, use
+`monitor/subjects.tsv`; for automatic discovery, pass `--subjects-dir`.
+
+Try a single real mod locally:
+
+```bash
+mkdir -p .cache/monitor
+printf 'examples/hello-log.wh.cpp\t1.0.0\n' > .cache/monitor/one-subject.tsv
+AWT_OFFLINE=1 python3 -m awt.monitor \
+  --root . \
+  --state-dir .cache/monitor/local \
+  --subjects-file .cache/monitor/one-subject.tsv \
+  --run-cmd 'python3 -m awt.cli run {subject}' \
+  --publish
+```
+
+The subject file format is `source-path<TAB>version`; update the version when
+the source changes. The command template is split into argv (no shell is used)
+and `{subject}` is passed as one argument. The current `awt.cli run` writes its
+report to `.sandbox/report.json`; the monitor ingests that report into its own
+state directory. Repeated sweeps skip a source/version already recorded. Use
+`--full` to re-run it. Exit code **3** means no mod execution was possible, not
+that the mod failed; inspect the report's `not_executed` level and grey health.
+
+A smoke run in this environment produced `hello-log / not_executed / grey`
+because Wine, MinGW and Xvfb are unavailable here. That is an honest skipped
+execution, not a green runtime result. With the toolchain installed, inspect the
+four feed files under `.cache/monitor/local/` after the run.
+
 ## Visual playground — before / after
 
 ```bash
