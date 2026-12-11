@@ -1,0 +1,86 @@
+# Scheduled, offline-by-default longitudinal status sweep.
+name: monitor
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Force full retest'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Unit stage
+        run: python3 tests/unit/run_unit.py
+
+      - name: Setup runtime toolchain
+        run: ./setup.sh
+
+      - name: Monitor sweep
+        id: monitor
+        env:
+          AWT_OFFLINE: '1'
+        run: |
+          set -eu
+          set -- --root . --subjects-dir examples \
+            --run-cmd 'python3 -m awt.cli run {subject}' --publish
+          if [ "${{ inputs.full }}" = 'true' ]; then
+            set -- "$@" --full
+          fi
+          set +e
+          python3 -m awt.monitor "$@"
+          code=$?
+          set -e
+          if [ "$code" -eq 3 ]; then
+            echo 'No mod execution was possible; monitor outputs preserve not_executed results.'
+            exit 0
+          fi
+          exit "$code"
+
+      - name: Step summary
+        if: always()
+        run: |
+          if [ -f .cache/monitor/summary.md ]; then
+            cat .cache/monitor/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload monitor outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-outputs
+          path: .cache/monitor/
+          if-no-files-found: ignore
+
+      - name: Open regression issue
+        if: steps.monitor.outputs.regression == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          existing=$(gh issue list --state open \
+            --search 'monitor: regression in:title' \
+            --json number --jq 'length')
+          if [ "$existing" -gt 0 ]; then
+            echo 'An open regression issue already exists; skipping.'
+            exit 0
+          fi
+          gh issue create \
+            --title "monitor: regression detected $(date -u +%F)" \
+            --body-file .cache/monitor/issue-body.md

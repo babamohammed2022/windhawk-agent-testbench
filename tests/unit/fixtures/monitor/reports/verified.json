@@ -1,0 +1,6 @@
+{
+  "verdict": {"level": "public_hooks_verified"},
+  "mod": {"id": "fixture-mod", "version": "1.0", "architecture": "x86-64"},
+  "run": {"backend": "wine"},
+  "environment": {}
+}

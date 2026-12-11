@@ -1,0 +1,4 @@
+# subject<TAB>version — repo-relative mod source and tracked version.
+# Update versions when a mod's source or declared metadata changes.
+examples/hello-log.wh.cpp	1.0.0
+examples/broken.wh.cpp	1.0.0
