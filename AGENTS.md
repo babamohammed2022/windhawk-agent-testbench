@@ -228,6 +228,13 @@ against `scan.json`. Report `severity` (`blocking` / `maintainer` / `optional`) 
   decide for the author.
 * When a finding does not hold up, say so; the upstream process explicitly allows
   rejecting an AI finding with a reason.
+If the code under review is your own, do not skip to judgement: run
+`python3 -m awt.reviewprompt mod.wh.cpp --self-review DIR`, answer one lens per
+call without the scan in context, run `--verify`, and then `--check-answers` on
+every answer. A cited line that does not point at the quoted snippet means the
+answer came from memory of an older revision: report it as unusable instead of
+using it. Self-review never proves the mod works.
+
 Background, evidence and the checklist: `docs/mod-review-prompt.md`. The packaged
 skill is `skills/windhawk-mod-review/SKILL.md`; `python3 -m awt.reviewprompt
 --schema` prints the JSON contract, and `python3 tests/unit/run_unit.py skills`

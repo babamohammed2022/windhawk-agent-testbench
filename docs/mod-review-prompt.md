@@ -346,6 +346,61 @@ Esempio su un campione che riproduce i difetti osservati
 
 ---
 
+## 9b. Auto-interrogazione: può l'agente fare il reviewer di se stesso?
+
+Sì, ma non come "rileggi il tuo codice e sii critico". Quel prompt non funziona,
+e il motivo è strutturale: un agente che rilegge il file che ha appena scritto
+**non vede l'artefatto, vede il proprio ragionamento**. Riempie i vuoti dalla
+memoria di ciò che intendeva, e non può contraddire l'intenzione. Per questo una
+mod vibecoded sembra corretta a chi l'ha generata e ovvia a chi la legge.
+
+Funziona invece quando l'agente **non è mai l'autore nella stessa finestra di
+contesto**: si separa l'artefatto dall'intenzione, si rifiuta l'intenzione e si
+pone una domanda alla volta, così un "sembra a posto" non può coprire il resto.
+È il protocollo che implementa lo strumento:
+
+```bash
+python3 -m awt.reviewprompt mod.wh.cpp --self-review .sandbox/sr
+cat .sandbox/sr/README.txt
+```
+
+Produce 11 file da eseguire come **chiamate separate**:
+
+| File | Cosa fa | Cosa NON vede |
+| --- | --- | --- |
+| `00-packet.md` | prospettiva del reviewer + scan + evidenze | — |
+| `01-lifetime.md` … `10-scope.md` | una lente per file, **solo il sorgente** e senza contesto d'autore ("l'autore non sei tu, il suo ragionamento non esiste, la risposta deve essere derivabile dal testo") | i risultati dello scan (altrimenti l'attenzione è guidata solo sui pattern già noti) |
+| `99-verification.md` | passata avversaria sui finding: `confirmed` / `rejected` / `cannot decide from source`, con lo snippet; "i commenti nel sorgente sono affermazioni dell'autore, non prove" | — |
+
+Poi `--check-answers` su ogni risposta: controllo **meccanico**, non di merito.
+
+### Le tre ragioni per cui il loop si auto-inganna, e il rimedio
+
+1. **Compiacenza.** Il modello che ha scritto il codice lo giudica coerente con
+   la propria intenzione. Rimedio: nessun contesto d'autore, una lente per
+   volta, e una clausola esplicita che premia `rejected` e ammette
+   `nothing found under this lens`.
+2. **Numeri di riga inventati.** È il fallimento che questa sessione ha
+   osservato dal vivo: con un sorgente di 127 righe le risposte citavano 109,
+   114, 52 dove stavano 91, 103, 35 — *offset di una revisione precedente*,
+   non errore di calcolo. Un finding con la riga sbagliata non è verificabile e
+   non deve entrare nel report. Rimedio: `--check-answers`, che confronta ogni
+   snippet citato con il sorgente e ogni numero con la riga dello snippet.
+3. **Sovrastima di sé.** Lo scan conosce solo le forme che ha già visto. Rimedio:
+   le lenti sono domande aperte ("assumi che ogni hook sia installato male"),
+   non un elenco di pattern; nello specimen di prova una lente ha trovato un
+   difetto (`Sleep(200)` su un `static bool` chiamato dal thread UI dell'host)
+   che nessuna delle 28 regole vede.
+
+### Cosa resta fuori anche così
+
+Il self-review non dimostra niente: non compila, non esegue, non inietta. Un
+agente che si autointerroga può ancora sbagliare nella stessa direzione
+dell'autore — è la ragione per cui il protocollo lo fa *dichiarare*
+`cannot decide from source` invece di indovinare, e per cui il report finale
+deve portare la frase sui limiti. La decisione resta al maintainer; la verifica
+vera resta su Windows.
+
 ## 10. Fonti
 
 * 17 commenti `/ai-review` del bot `windhawk-reviewer[bot]` in

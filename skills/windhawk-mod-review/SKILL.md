@@ -59,6 +59,27 @@ and this repository (no Wine, no network, no Windows).
    positive, or needs the author. Quote the snippet and the lines. A candidate
    without a snippet that shows it is not a finding.
 
+5b. **If you wrote the code you are reviewing**, do not skip to step 5. Run the
+   self-review protocol and treat each file as a separate call:
+
+   ```bash
+   python3 -m awt.reviewprompt mod.wh.cpp --self-review .sandbox/sr
+   cat .sandbox/sr/README.txt
+   ```
+
+   Answer the lens files without the scan in context (the scan biases attention
+   towards shapes it already knows), then run the verification pass, and check
+   every answer before believing it:
+
+   ```bash
+   python3 -m awt.reviewprompt mod.wh.cpp --check-answers .sandbox/sr/01-lifetime.answer.md
+   ```
+
+   The check is mechanical and exits 1 when a quoted snippet is not in the file
+   or a cited line does not point at it. A stale line number is how a
+   self-review signs that it answered from memory instead of from the file:
+   report such an answer as unusable, not as a finding.
+
 6. Report in three separate buckets, never mixed:
    * **blocking** — will crash, hang, corrupt, or the code does not do what it
      says; the author must fix it.
@@ -80,6 +101,8 @@ and this repository (no Wine, no network, no Windows).
 * Never propose a change whose only purpose is to silence the reviewer, and say
   when the reviewer may be wrong — upstream's own process allows rejecting an
   AI finding with a reason.
+* When the code is your own, the burden is higher: no finding without a
+  `--check-answers` pass over the answer that produced it.
 * Never copy code from the published catalog into the user's mod; flag
   third-party code whose licence is not stated.
 
@@ -95,6 +118,8 @@ only when the user is actually preparing a pull request.
 ## Success criteria
 
 * The packet exists and `/tmp/scan.json` validates against `--schema`.
+* If the code is your own: every answer file passed `--check-answers` (exit 0),
+  or its findings are reported as unusable.
 * Every reported finding has `lines`, a snippet and a severity bucket.
 * At least the five categories that dominate real reviews are addressed
   explicitly: lifetime/unload, init-time work, hot-path cost, DPI, disclosure
@@ -112,5 +137,7 @@ only when the user is actually preparing a pull request.
   (`observed` / `documented` / `inferred`).
 * `tests/fixtures/review-vibecoded.wh.cpp` — a specimen with the observed
   defects; useful to see what the output looks like.
+* `docs/mod-review-prompt.md` §9b — why self-review works only with separation,
+  and the three ways a loop deceives itself.
 * `AGENTS.md` §4h — the short version of this skill for agents working in this
   repository.
