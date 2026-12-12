@@ -196,8 +196,14 @@ python3 -m awt.reviewprompt tests/fixtures/review-vibecoded.wh.cpp   # what it r
 
 `--review` composes the document in the same format as the published comments
 (identical opening lines, numbered findings, `Optional improvements`, `Code
-overview`): 11 categories, including a dedicated `leaks` one for GDI objects,
-handles, COM references and modules acquired and never released.
+overview`): 13 categories and 40 rules, including a dedicated `leaks` one (GDI
+objects, handles, COM references, modules acquired and never released) and two
+about the host process itself — `crash` (a hook that calls itself instead of the
+saved original, an unchecked `FindWindowW`, a fixed buffer) and `shell`
+(`INFINITE` waits, blocking sends, re-entering user32 locks from a hook,
+`TerminateProcess` on the shell). Those two are why the scan exists for mods that
+target `explorer.exe`: getting them wrong does not throw an exception, it takes
+the desktop down.
 
 The packet is input for a model, not a verdict: every finding is a candidate with
 `severity` and `confidence` (`observed` in the real reviews, `documented` in the
@@ -205,6 +211,30 @@ wiki, `inferred` otherwise), and a clean scan is not a clean bill of health.
 Reconstruction, evidence and limits: [`docs/mod-review-prompt.md`](docs/mod-review-prompt.md).
 Packaged for agents, with front matter, procedure and success criteria:
 [`skills/windhawk-mod-review/SKILL.md`](skills/windhawk-mod-review/SKILL.md).
+
+### Running it on Windows instead of reasoning about it
+
+The scan cannot tell you whether the mod freezes Explorer; a real runner can try.
+[`babamohammed2022/windhawk-ai-lab`](https://github.com/babamohammed2022/windhawk-ai-lab)
+compiles the mod with Windhawk's own clang, injects it into a real
+`explorer.exe` on a Windows runner, drives input, screenshots the desktop and
+reads the Application event log for crashes and hangs. This repository only
+connects the two ends and refuses to oversell the result:
+
+```bash
+python3 -m awt.labprep plan mod.wh.cpp --out lab/        # scenario + mod + notes to upload
+python3 -m awt.labprep review report.md --mod mod.wh.cpp # read what the runner published
+```
+
+`review` prints the verdict, the environment, the assertions, the crash check and
+then **"What this run does not prove"**: the runner is Windows **Server** at
+1024x768, its assertions only check that window classes exist, events
+1000/1001/1002 miss a host that freezes without logging anything, and a PASS with
+open `crash`/`shell` candidates in the source means the scenario may never have
+reached that code. Details, and what was measured rather than assumed:
+[`docs/mod-review-prompt.md` §9c](docs/mod-review-prompt.md). Fixture: a real
+report published by the lab, kept verbatim in
+`tests/fixtures/lab/report-pass.md`.
 
 **Roadmap (Italian): [reducing manual Windows testing](docs/testing-roadmap.md).**
 The highest-value next step is behavioural scenarios with assertions and clean vs
@@ -328,7 +358,8 @@ Details: [`docs/visual-diff.md`](docs/visual-diff.md).
   `python3 -m awt.backends`), the dependency-free PNG reader/writer (`awt/png.py`) and
   the visual comparison (`awt/visualdiff/`, `python3 -m awt.visualdiff`) and the
   reconstructed reviewer prompt (`awt/reviewprompt.py`,
-  `python3 -m awt.reviewprompt`).
+  `python3 -m awt.reviewprompt`) and the bridge to the external Windows runner
+  (`awt/labprep.py`, `python3 -m awt.labprep`).
 - `skills/` — agent skills. `skills/windhawk-mod-review/` wraps the reviewer
   prompt with a `SKILL.md` (when to use it, commands, rules, success criteria)
   and a per-category checklist in `reference/`.

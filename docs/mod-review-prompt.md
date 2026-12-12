@@ -174,6 +174,16 @@ Conteggio sui 17 commenti (una categoria è contata se compare almeno una volta)
 | 11 | **Scope / overlap** | 4/17 | mod che duplica mod esistenti, bundle senza contributo originale, PR che fa due cose |
 | 12 | **Coerenza affermazioni/codice** | 4/17 | "il fix non tocca la causa", "la rationale non si applica a questa funzione", commento che descrive un comportamento falso |
 
+Accanto a queste dodici, lo scanner ha due categorie che nei 17 commenti non
+hanno un nome proprio perché ci finiscono **sotto** "Thread, blocchi, deadlock" e
+"Lifetime": `crash` (null non controllati, buffer a dimensione fissa, hook che
+chiama sé stesso) e `shell` (attese infinite sul thread UI, rientro nei lock
+user32/win32u, terminazione dell'host). Sono i difetti che portano giù
+`explorer.exe`, e valgono una riga a sé (§9a). Frequenza nei commenti: il tema
+"blocco o crash dell'host" compare in 17/17, la parola `crash`/`crashes` in
+5/17 (più un sesto commento che la contiene solo nel nome della classe
+`ExplorerCrashLook`).
+
 Il difetto tipico di una mod vibecoded cade quasi sempre in **1, 2, 4, 5, 8**:
 il codice compila, l'hook funziona, ma il ciclo di vita, il costo nascosto e il
 DPI non sono stati pensati. Sono anche i difetti che **non** si vedono
@@ -286,7 +296,7 @@ Output umano: i sospetti per severità, con riga. Output JSON: `mod`,
 `occurrences`, `why`, `fix`, `sample`) e `evidence` (metadati, `awt check`,
 inventario API, superfici shell, analisi hook).
 
-Le 28 regole sono in `awt/reviewprompt.py::RULES`. Ogni regola dichiara la
+Le 40 regole sono in `awt/reviewprompt.py::RULES`. Ogni regola dichiara la
 propria **confidenza**:
 
 * `observed` — la frase compare davvero nelle review (es. rete, registro,
@@ -409,7 +419,45 @@ nella riga 15 e cancellato solo nel ramo d'errore passa). È un limite noto dell
 euristiche testuali, non un giudizio: la lente `leaks` del protocollo (§9b)
 chiede proprio di indicare il sito di rilascio su **ogni** percorso di uscita.
 
-Totale attuale: **11 categorie, 33 regole, 11 lenti**.
+### Categorie "crash" e "shell" (nuove): la mod che porta giù Explorer
+
+Una mod per `explorer.exe` non vive in un processo qualunque: se sbaglia, il
+difetto non è un'eccezione nel log, è il desktop che sparisce. Due categorie
+nuove coprono i modi in cui una mod uccide o blocca l'host, perché sono
+esattamente i difetti che una mod vibecoded introduce quando "sembra funzionare"
+sulla macchina di chi l'ha scritta (le sette regole `crash.*` e `shell.*`
+seguono la stessa forma del resto dello scan: espressione regolare su testo
+senza commenti, nessun grafo delle chiamate):
+
+| Regola | Cosa cerca | Severità | Confidenza |
+| --- | --- | --- | --- |
+| `crash.synchronous_hook_body` | un hook che chiama **sé stesso** invece dell'originale salvato (ricorsione fino allo stack) | blocking | observed |
+| `crash.unchecked_return` | `FindWindowW`/`OpenProcess`/`CreateEventW`/… il cui risultato viene usato senza controllo | blocking | observed |
+| `crash.string_size` | buffer a dimensione fissa (`WCHAR text[64]`) **più** una copia che non può conoscerne la dimensione (`lstrcpyW`, `wcscpy`, `wsprintf`): `GetWindowTextW(h, buf, 64)` non è un finding | blocking | observed |
+| `shell.infinite_wait_ui` | `WaitForSingleObject(..., INFINITE)`, `SendMessage` bloccante, `SendMessageTimeout(..., INFINITE)`, `WaitForInputIdle` | blocking | observed |
+| `shell.deadlock_lock` | dentro un hook: `GetWindowLongPtr`/`SetWindowLongPtr`/`NtUser*`/`NtGdi*`/`*LockWindow*`, cioè rientro nei lock user32/win32u che il chiamante può già tenere | blocking | observed |
+| `shell.shell_restart_risk` | `TerminateProcess`/`ExitProcess`/`ExitWindowsEx`/`PostQuitMessage`: un riavvio della shell che porta via tutto ciò che l'utente aveva aperto | maintainer | observed |
+| `shell.recursion` | funzione che chiama sé stessa senza caso base | blocking | inferred |
+
+Due dettagli implementativi che cambiano i risultati:
+
+* due regole girano solo dentro la regione `hookbody`, non su tutto il file:
+  `crash.synchronous_hook_body` e `shell.deadlock_lock`. Lo strumento individua i
+  corpi degli hook (funzioni che tengono un `*_Original`, e funzioni registrate
+  via `SetFunctionHook`/`Wh_SetFunctionHook`) e cerca lì. `shell.infinite_wait_ui`
+  invece guarda tutto il file: un `INFINITE` in una funzione di utilità che il
+  thread UI chiama è lo stesso blocco, e non si può escludere guardando il nome;
+* `SendMessageTimeout` **non** è più un difetto di per sé: è la correzione
+  suggerita, quindi scatta solo con un timeout `INFINITE`. Un test lo blocca
+  (`test_a_bounded_wait_is_not_flagged_but_a_blocking_send_still_is`), perché la
+  prima versione della regola segnalava anche la correzione.
+
+Specimen: `tests/fixtures/review-crash-hang.wh.cpp` (ricorsione nell'hook,
+attesa infinita, HWND non controllato, buffer fisso, `TerminateProcess`).
+Output: **5 blocking / 3 maintainer / 3 optional**, con le righe citate.
+
+Totale attuale: **13 categorie, 40 regole, 13 lenti** (le lenti `crash` e
+`shell` sono domande aperte, non elenchi di pattern).
 
 ## 9b. Auto-interrogazione: può l'agente fare il reviewer di se stesso?
 
@@ -455,7 +503,7 @@ Poi `--check-answers` su ogni risposta: controllo **meccanico**, non di merito.
    le lenti sono domande aperte ("assumi che ogni hook sia installato male"),
    non un elenco di pattern; nello specimen di prova una lente ha trovato un
    difetto (`Sleep(200)` su un `static bool` chiamato dal thread UI dell'host)
-   che nessuna delle 28 regole vede.
+   che nessuna delle 40 regole vede.
 
 ### Cosa resta fuori anche così
 
@@ -465,6 +513,70 @@ dell'autore — è la ragione per cui il protocollo lo fa *dichiarare*
 `cannot decide from source` invece di indovinare, e per cui il report finale
 deve portare la frase sui limiti. La decisione resta al maintainer; la verifica
 vera resta su Windows.
+
+## 9c. Esecuzione vera: il laboratorio Windows `windhawk-ai-lab`
+
+Lo scan statico e la review composta ragionano sul codice. Per la domanda
+"questa mod blocca o fa cadere `explorer.exe`?" esiste un secondo strumento,
+il laboratorio esterno
+[`babamohammed2022/windhawk-ai-lab`](https://github.com/babamohammed2022/windhawk-ai-lab):
+un workflow GitHub che compila la mod con il clang di Windhawk, la inietta in un
+`explorer.exe` vero su un runner Windows, guida mouse e tastiera con uno
+scenario, fa screenshot e legge il registro eventi di Windows. Questo repository
+fa da ponte, senza mai spacciare il risultato per una prova di correttezza:
+
+```bash
+python3 -m awt.labprep plan mod.wh.cpp --out lab/        # scenario.json + mod + note
+#   -> carica lab/scenario.json e lab/active_mod.wh.cpp nel repository del lab
+python3 -m awt.labprep review report.md --mod mod.wh.cpp  # legge il report
+```
+
+`plan` scrive solo cose che il lab sa eseguire: screenshot prima / durante /
+dopo l'unload, `warmupSeconds`, eventuali `settings` presi dal blocco
+`[Settings]`, e una sola asserzione — `shell-survived-the-run`, cioè la taskbar
+(`family: taskbar`) è ancora lì alla fine. Non inventa altro: il lab conosce
+`assert` con `expect: present|absent`, `visibility`, `family` o `classes`, più i
+passi `click_start_button`, `right_click_taskbar_empty`, `move`, `key_escape`,
+`edge_gesture_up`, … e uno scenario che promette più di così sarebbe una bugia.
+Il file `README-lab.txt` che scrive accanto ripete che lo scenario **non è un
+test comportamentale**: le asserzioni verificano l'esistenza di una classe
+finestra, non una posizione, un colore, un leak o un blocco.
+
+`review` legge il `report.md` pubblicato (più `diagnostics.json`, `mod-log.txt`,
+`engine-logs.txt`, `input-hooks.json` e i PNG, se ci sono) e produce un blocco
+da mettere **sopra** la review statica, con verdetto, ambiente, asserzioni,
+controllo eventi, e soprattutto la sezione **"What this run does not prove"**.
+
+Cosa il laboratorio **non** può dire, misurato sul suo stesso codice e sui suoi
+report, non supposto:
+
+* gira su `windows-2025`, `Microsoft Windows [Version 10.0.26100.33828]`, cioè
+  **Windows Server**, schermo `1024x768`: la shell non è un desktop client, e
+  taskbar/Start/DPI lì sono indicativi, non verificati su Windows 11;
+* il controllo dei crash legge gli eventi **1000/1001/1002** del registro
+  Application: un crash (1000/1001) e un blocco che Windows stesso ha
+  dichiarato (**1002**, "stopped interacting") si vedono, ma un host congelato
+  che non genera mai un evento no, un riavvio della shell che non scrive niente
+  nel log nemmeno, e i provider nella lista ignorata
+  (`Microsoft-Windows-LoadPerf`, `WmiApRpl`) non contano;
+* le asserzioni verificano solo la presenza/assenza di classi finestra: non
+  possono fallire per una posizione sbagliata, un colore, un leak;
+* il lab **riavvia `explorer.exe` di proposito** prima del test (per dare
+  all'engine un processo nuovo in cui iniettare) e con le mod "tool" può
+  esistere più di un `explorer.exe`: il pid della tray che cambia non è un
+  difetto della mod, ma rende "la taskbar c'è ancora" una prova debole;
+* la cattura di `OutputDebugString`/`Wh_Log` è rotta su quel runner (lo dice il
+  suo `LAB-STATO.md`): `mod-log.txt` vuoto o `mod_loaded: false` non
+  significano "la mod non è partita", e `labprep` lo riporta come limite noto,
+  non come colpa dell'autore;
+* lo scenario può non raggiungere mai il percorso rischioso: un PASS con
+  candidati `crash`/`shell` aperti è una contraddizione solo apparente, e
+  `labprep` chiede quale asserzione sarebbe fallita se quel codice fosse stato
+  eseguito.
+
+Per questo il blocco composto finisce sempre con: *"The lab compiled and ran the
+mod on a real Windows machine; the static review in this repository still owns
+the reasoning about lifetime, leaks and the shell. Neither replaces the other."*
 
 ## 10. Fonti
 
@@ -481,3 +593,9 @@ vera resta su Windows.
   mods, Creating a new mod.
 * `docs/testing-roadmap.md` (prospettiva di questo bench) e
   `docs/pr-readiness.md` (controlli deterministici).
+* `babamohammed2022/windhawk-ai-lab`: `ci/run_windhawk_lab.py`, `AGENTS.md`,
+  `mods/scenario.json`, `mods/scenarios/*.json`, il workflow, il branch
+  `ci-results` (`latest/report.md`, `diagnostics.json`, `input-hooks.json`) e il
+  suo `LAB-STATO.md`; il report usato come fixture in
+  `tests/fixtures/lab/report-pass.md` è quello pubblicato (commit `26c7b3c` del
+  branch `ci-results`), verbatim tranne un commento di provenienza.

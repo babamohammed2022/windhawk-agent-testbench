@@ -145,3 +145,127 @@ def test_cli_review_flag():
         import json
         data = json.loads(js.read_text(encoding="utf-8"))
         assert data["findings"]
+
+
+# --- crashes and hangs ------------------------------------------------------
+
+CRASH_HANG = REPO / "tests/fixtures/review-crash-hang.wh.cpp"
+
+
+def _crash_findings():
+    return reviewprompt.scan(CRASH_HANG.read_text(encoding="utf-8"))
+
+
+def test_crash_and_shell_categories_exist_with_lenses():
+    categories = {c[0] for c in reviewprompt.CATEGORIES}
+    assert {"crash", "shell"} <= categories
+    assert {"crash", "shell"} <= set(reviewprompt.LENSES)
+    for category in ("crash", "shell"):
+        assert [r for r in reviewprompt.RULES if r["category"] == category], category
+
+
+def test_a_hook_that_calls_its_own_target_is_blocking():
+    """Recursion inside explorer.exe is the fastest way to kill the shell."""
+    findings = {f["id"]: f for f in _crash_findings()}
+    assert "crash.synchronous_hook_body" in findings
+    assert findings["crash.synchronous_hook_body"]["severity"] == "blocking"
+    line = findings["crash.synchronous_hook_body"]["lines"][0]
+    source = CRASH_HANG.read_text(encoding="utf-8").splitlines()
+    assert "CreateProcessW(" in source[line - 1]
+    assert "_Original" not in source[line - 1]
+
+
+def test_calling_the_saved_original_is_not_flagged():
+    source = CRASH_HANG.read_text(encoding="utf-8").replace(
+        "    CreateProcessW((LPWSTR)app, cmd, pa, ta, inherit, flags, env, dir, si, pi);",
+        "    CreateProcessW_Original((LPWSTR)app, cmd, pa, ta, inherit, flags, env,\n"
+        "                            dir, si, pi);")
+    ids = {f["id"] for f in reviewprompt.scan(source)}
+    assert "crash.synchronous_hook_body" not in ids
+
+
+def test_an_infinite_wait_is_blocking_and_cites_the_wait():
+    findings = {f["id"]: f for f in _crash_findings()}
+    wait = findings["shell.infinite_wait_ui"]
+    assert wait["severity"] == "blocking"
+    source = CRASH_HANG.read_text(encoding="utf-8").splitlines()
+    cited = " ".join(source[n - 1] for n in wait["lines"])
+    assert "INFINITE" in cited or "SendMessage" in cited
+
+
+def test_a_bounded_wait_is_not_flagged_but_a_blocking_send_still_is():
+    """Two failures are folded into one rule, so they are separated here: giving
+    the wait a deadline fixes the wait, and says nothing about `SendMessageW`,
+    which still blocks the thread that calls it."""
+    source = CRASH_HANG.read_text(encoding="utf-8").replace(
+        "::WaitForSingleObject(ready, INFINITE);",
+        "::WaitForSingleObject(ready, 2000);")
+    hit = next(f for f in reviewprompt.scan(source)
+               if f["id"] == "shell.infinite_wait_ui")
+    lines = CRASH_HANG.read_text(encoding="utf-8").splitlines()
+    cited = [lines[n - 1] for n in hit["lines"]]
+    assert not any("WaitForSingleObject" in line for line in cited), cited
+    assert any("SendMessageW" in line for line in cited), cited
+
+
+def test_terminating_the_host_is_a_maintainers_call_not_a_defect():
+    findings = {f["id"]: f for f in _crash_findings()}
+    restart = findings["shell.shell_restart_risk"]
+    assert restart["severity"] == "maintainer"
+    text = reviewprompt.compose_review(CRASH_HANG.read_text(encoding="utf-8"),
+                                       str(CRASH_HANG))
+    assert "Operation that can terminate or restart the shell" in text
+
+
+def test_unchecked_return_and_fixed_buffer_are_blocking():
+    severities = {f["id"]: f["severity"] for f in _crash_findings()}
+    assert severities["crash.unchecked_return"] == "blocking"
+    assert severities["crash.string_size"] == "blocking"
+
+
+def test_a_size_taking_api_is_not_an_unbounded_copy():
+    """`WCHAR buf[64]; GetWindowTextW(h, buf, 64)` was flagged by the first
+    version of the rule; the size is right there. Only the copies that cannot
+    know the destination size are findings."""
+    bounded = ("// ==WindhawkMod==\n// @id bounded\n// ==/WindhawkMod==\n"
+               "void A(HWND h) {\n"
+               "    WCHAR text[64] = {};\n"
+               "    GetWindowTextW(h, text, 64);\n"
+               "    GetClassNameW(h, text, ARRAYSIZE(text));\n"
+               "}\n")
+    ids = {f["id"] for f in reviewprompt.scan(bounded)}
+    assert "crash.string_size" not in ids
+    # the repository's own shim fixture must stay clean: real code, not a toy
+    shim = (REPO / "tests/shim_conformance/t3_storage.wh.cpp").read_text(encoding="utf-8")
+    assert "crash.string_size" not in {f["id"] for f in reviewprompt.scan(shim)}
+
+
+def test_the_crash_review_keeps_the_upstream_frame():
+    text = reviewprompt.compose_review(CRASH_HANG.read_text(encoding="utf-8"),
+                                       str(CRASH_HANG))
+    for line in REAL_FRAME:
+        assert line in text, line[:60]
+    assert "**1. " in text
+    assert "Nothing here was compiled or executed." in text
+
+
+def test_a_hook_target_is_reported_but_a_mention_inside_a_hook_is_not():
+    """`CreateProcessW` appears as the hook target and inside the hook body; the
+    hot-path rule must look at the target, not at every mention."""
+    registry = reviewprompt.scan(CRASH_HANG.read_text(encoding="utf-8"))
+    hit = next(f for f in registry if f["id"] == "hotpath.registry_enum")
+    source = CRASH_HANG.read_text(encoding="utf-8").splitlines()
+    for line in hit["lines"]:
+        assert "SetFunctionHook" in source[line - 1] or "decltype(&" in source[line - 1]
+
+
+def test_lab_cli_is_reachable_through_awt_cli():
+    from awt import cli
+    import contextlib
+    import io
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = cli.main(["lab", "review",
+                         str(REPO / "tests/fixtures/lab/report-pass.md")])
+    assert code == 0
+    assert "Windows lab result" in out.getvalue()

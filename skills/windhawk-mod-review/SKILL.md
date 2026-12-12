@@ -1,6 +1,6 @@
 ---
 name: windhawk-mod-review
-description: Review a Windhawk mod (.wh.cpp) the way Windhawk's /ai-review bot reviews a windhawk-mods pull request, and find the defects AI-written mods usually ship with (work inside Wh_ModInit, threads that outlive Wh_ModUninit, hooks on hot APIs, missing DPI handling, undisclosed registry/network side effects). Use when asked to review, audit, sanity-check or "find problems in" a Windhawk mod, or when preparing a mod for submission to ramensoftware/windhawk-mods. Produces a prompt packet for a model plus a machine-readable list of candidate defects with line numbers, severity and confidence.
+description: Review a Windhawk mod (.wh.cpp) the way Windhawk's /ai-review bot reviews a windhawk-mods pull request, and find the defects AI-written mods usually ship with (work inside Wh_ModInit, threads that outlive Wh_ModUninit, leaks of handles/GDI/COM objects, hooks on hot APIs, crashes and unbounded waits that freeze or kill explorer.exe, missing DPI handling, undisclosed registry/network side effects). Use when asked to review, audit, sanity-check or "find problems in" a Windhawk mod, or when preparing a mod for submission to ramensoftware/windhawk-mods. Produces a prompt packet for a model plus a machine-readable list of candidate defects with line numbers, severity and confidence, and can prepare the mod for a real Windows runner.
 license: MIT
 ---
 
@@ -95,7 +95,19 @@ and this repository (no Wine, no network, no Windows).
    * **optional** — polish that does not affect users.
 
 7. Close with what was *not* checked and what would have to be executed, by
-   whom, on which Windows build.
+   whom, on which Windows build. If the user can run a Windows machine (or the
+   `windhawk-ai-lab` workflow), prepare it instead of guessing:
+
+   ```bash
+   python3 -m awt.labprep plan mod.wh.cpp --out lab/         # scenario + mod + notes
+   python3 -m awt.labprep review report.md --mod mod.wh.cpp  # read the published report
+   ```
+
+   `plan` runs nothing. A lab PASS is evidence about the assertions the scenario
+   made, not about the mod: it is Windows Server, the assertions check that
+   window classes exist, and the crash check reads only Application events
+   1000/1001/1002. Paste the composed "What this run does not prove" block; do
+   not replace it with "tested on Windows".
 
 ## Rules
 
@@ -130,10 +142,14 @@ only when the user is actually preparing a pull request.
 * If the code is your own: every answer file passed `--check-answers` (exit 0),
   or its findings are reported as unusable.
 * Every reported finding has `lines`, a snippet and a severity bucket.
-* At least the six categories that dominate real reviews are addressed
-  explicitly (lifetime, init, hot path, leaks, DPI, disclosure): lifetime/unload, init-time work, hot-path cost, DPI, disclosure
-  of side effects — either with a finding or with "checked, nothing found, and
-  here is why".
+* The categories that dominate real reviews are addressed explicitly —
+  lifetime/unload, init-time work, crash safety, host hangs, hot-path cost,
+  leaks, DPI, disclosure of side effects — either with a finding or with
+  "checked, nothing found, and here is why". The scan covers 13 categories and
+  40 rules; a category with no match is still a question to answer, not a pass.
+* If the mod targets explorer.exe, the crash/hang question is answered out
+  loud: what runs on the host's UI thread, what waits without a deadline, and
+  what would happen to the shell if it faulted.
 * The report contains the limits sentence verbatim where a reader could
   otherwise over-read it.
 
@@ -142,11 +158,15 @@ only when the user is actually preparing a pull request.
 * `docs/mod-review-prompt.md` — the reconstruction, the 12 recurring defect
   categories with frequencies over 17 published reviews, and what cannot be
   reconstructed (the prompt text itself is not public).
-* `awt/reviewprompt.py` — the 28 rules, their `severity` and `confidence`
-  (`observed` / `documented` / `inferred`).
+* `awt/reviewprompt.py` — the 40 rules in 13 categories (`crash` and `shell`
+  are the ones about killing or freezing the host), their `severity` and
+  `confidence` (`observed` / `documented` / `inferred`).
 * `tests/fixtures/review-vibecoded.wh.cpp` — a specimen with the observed
   defects; useful to see what the output looks like.
 * `docs/mod-review-prompt.md` §9b — why self-review works only with separation,
   and the three ways a loop deceives itself.
+* `awt/labprep.py` and `docs/mod-review-prompt.md` §9c — how to hand the mod to
+  a real Windows runner (`babamohammed2022/windhawk-ai-lab`) and how to read the
+  report it publishes without over-claiming what a PASS means.
 * `AGENTS.md` §4h — the short version of this skill for agents working in this
   repository.

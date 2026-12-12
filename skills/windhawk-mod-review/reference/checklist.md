@@ -48,6 +48,29 @@ executing*.
   branch dead code.
 * Plain globals written on one thread and read on another: `std::atomic`.
 
+## 3b. Crash and shell safety — 5/17 mention crashes, 17/17 mention hangs
+
+The two categories that decide whether the host survives, asked separately
+because they are the ones a fast review skips. Rules: `crash.*`, `shell.*`.
+
+* Does any hook call the API it hooks instead of the saved original? That
+  recurses until the stack is gone and restarts the shell.
+* Is every `HWND`/`HANDLE`/pointer checked before use? `FindWindowW` returning
+  null is normal (the class is not there yet), and passing null to `SendMessage`
+  or `SetWindowLongPtr` faults inside the host.
+* Any `WaitForSingleObject(..., INFINITE)`, blocking `SendMessage`,
+  `WaitForInputIdle`, or `SendMessageTimeout(..., INFINITE)` on the shell's UI
+  thread? The message loop that draws the desktop is not coming back.
+* Does the hook re-enter user32/win32u (`GetWindowLongPtr`,
+  `SetWindowLongPtr`, `NtUser*`, `NtGdi*`) while the caller may hold the lock?
+  That is a same-thread deadlock, not a slow path.
+* Fixed-size buffer filled by a string API, unbounded copy, hand-rolled
+  `lstrcpy` into `WCHAR[64]`.
+* Does anything call `TerminateProcess` / `ExitProcess` / `ExitWindowsEx` on the
+  host? That is a maintainer decision, and it takes unsaved work with it.
+* What happens to the shell if this mod faults? If the answer is "Explorer
+  restarts and the user loses their session", say so in the review.
+
 ## 4. Hook correctness — ~10/17
 
 * Calling convention (`WINAPI`) on every WinAPI hook.

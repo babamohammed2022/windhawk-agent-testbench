@@ -50,6 +50,13 @@ CATEGORIES = (
     ("threads", "Threads, blocking and deadlocks",
      "Joins, INFINITE waits, SendMessage, AttachThreadInput, input queues, "
      "what happens when the host or a target app hangs."),
+    ("crash", "Crash and memory safety",
+     "Null and unchecked returns, buffer and string sizes, calling "
+     "conventions, hook bodies that can fault, use after free."),
+    ("shell", "Blocking, hanging or killing the host",
+     "Deadlocks, blocking calls on the host's UI thread, injected hooks that "
+     "hang Explorer, Watcom/KiUser waits, code that can take the shell down "
+     "with it."),
     ("hooks", "Hook correctness",
      "Calling convention, original-function fallback, hook granularity, "
      "symbol hooks per module, subclassing, cross-thread subclassing."),
@@ -268,13 +275,154 @@ RULES = (
         "fix": "One SYMBOL_HOOK array and one HookSymbols call per target module.",
     },
     {
+        "id": "crash.unchecked_return",
+        "category": "crash",
+        "severity": "blocking",
+        "confidence": "observed",
+        "title": "Return value dereferenced without a check",
+        "pattern": r"\b(?:HWND|HANDLE|HKEY|HDC|HICON|HBITMAP|HBRUSH|HFONT|"
+                   r"HMODULE|LPVOID|void\s*\*)\s+\w+\s*=\s*"
+                   r"(?:FindWindow\w*|GetWindowLong\w*|GetModuleHandle\w*|"
+                   r"CreateFile\w*|OpenProcess|GetDC|CreateWindowEx\w*|"
+                   r"LoadLibrary\w*|GetProcAddress|SHGetFileInfo\w*)\s*\(",
+        "requires_absent": r"(?:if\s*\(\s*!?\s*\w+\s*\)|"
+                           r"if\s*\(\s*\w+\s*(?:==|!=)|assert\s*\(|"
+                           r"\w+\s*\?\s*)",
+        "why": "These APIs fail routinely: the class is not there yet, the "
+               "process is gone, the call was denied. Passing a null HWND to "
+               "SendMessage, SetWindowPos or SetWindowLongPtr faults inside "
+               "the host, and a fault in explorer.exe restarts the shell and "
+               "kills everything the user had open.",
+        "fix": "Check every handle and pointer before use, log the failure "
+               "with Wh_Log, and return early. Never assume the window or "
+               "process you looked for is there.",
+    },
+    {
+        "id": "crash.string_size",
+        "category": "crash",
+        "severity": "blocking",
+        "confidence": "observed",
+        "title": "Unbounded string copy into a fixed buffer",
+        # Only the copies that cannot know the destination size. A buffer plus a
+        # size-taking API (`WCHAR buf[64]; GetWindowTextW(h, buf, 64)`) is not a
+        # finding: the size is right there, and flagging it was a false positive
+        # on this repository's own shim fixture.
+        "pattern": r"\b(?:lstrcpyn?[AW]?|lstrcatn?[AW]?|wcscpy_s?|wcscat_s?|"
+                   r"strcpy_s?|strcat_s?|wsprintf[AW]?|sprintf_s?|"
+                   r"_snprintf|strncpy|wcsncpy)\s*\(",
+        "requires_present": r"\b(?:WCHAR|char|TCHAR|wchar_t)\s+\w+\s*\[\s*\d+\s*\]",
+        "requires_absent": r"\b(?:ARRAYSIZE|_countof|std::size|std::array|"
+                           r"std::wstring|std::string|StringCchCopy\w*)\b",
+        "why": "A fixed buffer with an unbounded copy overflows on a long "
+               "class name, path or registry value. Inside the host that is a "
+               "crash, and often a corrupt one that shows up later somewhere "
+               "else.",
+        "fix": "Size the buffer with ARRAYSIZE, pass the size to the API, and "
+               "use a std::wstring when the length is unknown.",
+    },
+    {
+        "id": "crash.synchronous_hook_body",
+        "category": "crash",
+        "severity": "blocking",
+        "confidence": "observed",
+        "title": "Hook body has no early-out and calls back into the hooked API",
+        "pattern": r"\b(?:CreateProcess[AW]?|LoadLibrary[AW]?|GetProcAddress|"
+                   r"Reg(?:Open|Query|Enum)Key\w*|SendMessage[AW]?)\s*\(",
+        "in": "hookbody",
+        "why": "A hook that calls the same API it hooks recurses until the "
+               "stack is gone: the host dies with no usable stack to debug, "
+               "and Windows restarts the shell.",
+        "fix": "Call the saved original, never the hooked symbol; guard with a "
+               "thread-local 'in hook' flag before any API that can re-enter.",
+    },
+    {
+        "id": "shell.infinite_wait_ui",
+        "category": "shell",
+        "severity": "blocking",
+        "confidence": "observed",
+        "title": "Unbounded wait, or a blocking send, on the host's UI thread",
+        # `SendMessageTimeout` is the advised fix, so it is only flagged when its
+        # own deadline is INFINITE; a plain `SendMessage` waits as long as the
+        # target thread takes, which on the shell's UI thread is the freeze.
+        "pattern": r"\bWaitFor(?:SingleObject|MultipleObjects)(?:Ex)?\s*\([^;]*?"
+                   r"\bINFINITE\b|\bSendMessage[AW]?\s*\(|"
+                   r"\bSendMessageTimeout[AW]?\s*\([^;]*?\bINFINITE\b|"
+                   r"\bWaitForInputIdle\s*\(|"
+                   r"\bMsgWaitForMultipleObjects\w*\s*\([^;]*?\bINFINITE\b",
+        "why": "The shell's UI thread runs the message loop that draws the "
+               "desktop and every window. A wait that never returns there "
+               "freezes Explorer: the taskbar stops responding and Windows "
+               "offers to restart the shell.",
+        "fix": "Never block the UI thread: post a message, use "
+               "SendMessageTimeout with a deadline, or move the wait to a "
+               "thread of your own with a stop event.",
+    },
+    {
+        "id": "shell.deadlock_lock",
+        "category": "shell",
+        "severity": "blocking",
+        "confidence": "observed",
+        "title": "Waiting on a win32u/user lock from a hook",
+        "pattern": r"\b(?:NtUser\w+|NtGdi\w+|GetWindowLongPtr?[AW]?|"
+                   r"SetWindowLongPtr?[AW]?|\w*LockWindow\w*)\s*\(",
+        "in": "hookbody",
+        "why": "Inside a hook, the user32/win32u locks may already be held by "
+               "the thread that called the hooked function. Re-entering them "
+               "waits forever on the same thread: a hard hang of the shell "
+               "with no crash entry, only a frozen taskbar.",
+        "fix": "Never call user32 functions that take the global lock from "
+               "inside a hook; defer the work to your own thread with "
+               "PostMessage or a queued job.",
+    },
+    {
+        "id": "shell.shell_restart_risk",
+        "category": "shell",
+        "severity": "maintainer",
+        "confidence": "observed",
+        "title": "Operation that can terminate or restart the shell",
+        "pattern": r"\b(?:TerminateProcess|ExitProcess|ExitWindowsEx|"
+                   r"InitiateSystemShutdown\w*|SHExitWindowsEx|"
+                   r"PostQuitMessage)\s*\(",
+        "why": "Killing or restarting the process that hosts the mod takes "
+               "the whole desktop with it, including unsaved work of every "
+               "application. The reviews treat this as a decision, not a "
+               "detail.",
+        "fix": "Do not terminate the host. If a restart is genuinely needed, "
+               "document it and make the user ask for it explicitly.",
+    },
+    {
+        "id": "shell.recursion",
+        "category": "shell",
+        "severity": "blocking",
+        "confidence": "inferred",
+        "title": "Function that walks into itself",
+        "pattern": r"^[A-Za-z_][\w:<>\s\*&]*\s+(\w+)\s*\([^;{]*\)\s*\{[^}]*(?<!\w)\1\s*\(",
+        "raw": True,
+        "why": "A recursive helper with no depth limit on a window tree or a "
+               "shell namespace walk is a stack overflow inside the host: it "
+               "kills explorer.exe with no recoverable stack.",
+        "fix": "Bound the depth, keep a visited set, and stop at the first "
+               "cycle.",
+    },
+
+    {
         "id": "hotpath.registry_enum",
         "category": "hotpath",
         "severity": "maintainer",
         "confidence": "observed",
         "title": "Hooks on registry enumeration / very hot APIs",
-        "pattern": r"\b(RegEnum(?:Key|Value)\w*|RegQueryInfoKey\w*|RegQueryValueEx\w*|"
-                   r"RegCloseKey|CreateProcess[AW]?|GetProcAddress|LoadLibrary[AW]?)\b",
+        # The target of a hook, not every mention: a hook body that calls
+        # CreateProcessW is a different (crash) rule, not a hot-path one. The
+        # target may be written `RegQueryValueExW`, `&RegQueryValueExW` or
+        # `(void*)RegQueryValueExW`, and as the 1st or the 2nd argument.
+        "pattern": r"Set(?:Function)?Hook\s*\(\s*(?:\([^()]*\)\s*)*&?\s*"
+                   r"(?:\w+\s*,\s*)?(?:\([^()]*\)\s*)*&?\s*"
+                   r"(RegEnum(?:Key|Value)\w*|RegQueryInfoKey\w*|RegQueryValueEx\w*|"
+                   r"RegCloseKey|RegOpenKey\w*|CreateProcess[AW]?|GetProcAddress|"
+                   r"LoadLibrary[AW]?)\b|"
+                   r"decltype\s*\(\s*&\s*(RegEnum(?:Key|Value)\w*|RegQueryInfoKey\w*|"
+                   r"RegQueryValueEx\w*|RegCloseKey|RegOpenKey\w*|CreateProcess[AW]?|"
+                   r"GetProcAddress|LoadLibrary[AW]?)\s*\)",
         "why": "The host calls these constantly. Any bookkeeping (a lock, a path "
                "build, a syscall) is paid by every user, even with the feature "
                "off.",
@@ -577,8 +725,43 @@ def _strip_comments(source):
     return _TOKENS.sub(blank, source)
 
 
+HOOK_ASSIGN = re.compile(
+    r"(?:\b(?:decltype\s*\(\s*&)?\w+_t\b|\w+_(?:Original|orig)\b)\s+\w+\s*="
+    r"|\b(?:WindhawkUtils::)?Set(?:Function)?Hook\s*\(\s*&?\s*(\w+)")
+
+
+def _hook_bodies(source):
+    """Functions that look like hooks: they hold a *_[Oo]riginal, call it, or
+    are registered as a hook. Used to look for re-entrancy and lock waits that
+    only matter inside a hook."""
+    code = _strip_comments(source)
+    hooked = {m.group(1) for m in HOOK_ASSIGN.finditer(code) if m.group(1)}
+    names = set(hooked)
+    names.update(re.findall(r"\b(\w+)_(?:Original|orig)\b", code))
+    # functions whose body calls one of the saved originals
+    bodies = []
+    for name in re.findall(r"^[A-Za-z_][\w\s\*&:<>,]*?\b(\w+)\s*\([^;{]*\)\s*\{",
+                           code, re.M):
+        body = _region(code, name)
+        if not body:
+            continue
+        calls_original = any(
+            re.search(r"\b%s_(?:Original|orig)\s*\(" % re.escape(alias), body)
+            for alias in names)
+        # the conventional name of a hook body is <target>_Hook; the fixture that
+        # recurses is caught only by this, because it never calls the original
+        named_as_hook = bool(re.search(r"_Hook\b", name))
+        if calls_original or named_as_hook:
+            bodies.append(body)
+    return "\n".join(bodies)
+
+
 def _region(source, name):
-    """Return the text of one lifecycle function, by brace matching."""
+    """Return the text of one lifecycle function, by brace matching.
+
+    `name` is either one of the lifecycle keys below or the name of an arbitrary
+    function (`_hook_bodies` passes the name of a hook body).
+    """
     pattern = {
         "modinit": r"\bBOOL\s+(?:WINAPI\s+)?Wh_ModInit\s*\(",
         "afterinit": r"\bvoid\s+(?:WINAPI\s+)?Wh_ModAfterInit\s*\(",
@@ -586,7 +769,22 @@ def _region(source, name):
         "settings": r"\b(?:void|BOOL)\s+(?:WINAPI\s+)?Wh_ModSettingsChanged\s*\(",
     }.get(name)
     if not pattern:
-        return ""
+        if not re.fullmatch(r"\w+", name):
+            return ""
+        m = re.search(r"^[A-Za-z_][\w\s\*&:<>,]*?\b%s\s*\([^;{]*\)\s*\{"
+                      % re.escape(name), source, re.M)
+        if not m:
+            return ""
+        start = m.end() - 1
+        depth = 0
+        for i in range(start, len(source)):
+            if source[i] == "{":
+                depth += 1
+            elif source[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[m.start():i + 1]
+        return source[m.start():]
     m = re.search(pattern, source)
     if not m:
         return ""
@@ -619,6 +817,7 @@ def scan(source):
     code = _strip_comments(source)
     regions = {name: _region(code, name) for name in
                ("modinit", "afterinit", "uninit", "settings")}
+    regions["hookbody"] = _hook_bodies(source)
     findings = []
     for rule in RULES:
         haystack = source if rule.get("raw") else code
@@ -916,6 +1115,22 @@ LENSES = {
         "send/post/attach: which thread receives it, and what if that thread "
         "is hung? For each plain global touched from more than one place, "
         "say which orderings are possible.",
+    ),
+    "crash": (
+        "Assume every function in this file receives the worst possible input "
+        "and every API it calls fails. For each handle, pointer and buffer: "
+        "what happens if it is null, zero-length, or shorter than what is "
+        "written? For each copy: which size bound applies? For each hook "
+        "body: can it fault, and can it recurse into itself? A fault here "
+        "runs inside the host process.",
+    ),
+    "shell": (
+        "Assume the process you are in is the one drawing the user's desktop. "
+        "For every wait, every send, every call that takes a user32/win32u "
+        "lock, and every operation on a window: can it block the UI thread, "
+        "hang Explorer, deadlock with the thread that called the hook, or end "
+        "the process? Say which of those, on which thread, and with what the "
+        "user would see (frozen taskbar, shell restart, black desktop).",
     ),
     "hooks": (
         "Assume every hook was installed wrongly. For each hook: exact target, "
@@ -1491,7 +1706,8 @@ REPORT_SCHEMA = {
     "finding": {
         "id": "stable rule id, e.g. init.shell_work",
         "category": "one of the checklist categories (lifetime, init, threads, "
-                    "hooks, hotpath, sideeffects, settings, ui, docs, scope)",
+                    "crash, shell, hooks, hotpath, sideeffects, settings, "
+                    "leaks, ui, docs, scope)",
         "severity": "blocking | maintainer | optional | note",
         "confidence": "observed (in the 17 published reviews) | documented "
                       "(a wiki rule) | inferred (plausible, not observed)",

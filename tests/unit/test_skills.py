@@ -75,3 +75,20 @@ def test_json_report_fields_match_the_schema_contract():
         assert finding["confidence"] in {"observed", "documented", "inferred"}
     json.dumps(data)  # serialisable
     assert "candidate" in data["limits"]
+
+
+def test_skill_names_the_crash_hang_and_lab_shapes_it_can_use():
+    text = " ".join(
+        (REPO / "skills/windhawk-mod-review/SKILL.md")
+        .read_text(encoding="utf-8").split())
+    # the two categories about killing the host have to be reachable from the skill
+    assert "explorer.exe" in text
+    assert "awt.labprep" in text or "awt/labprep.py" in text
+    assert "40 rules" in text
+    assert "13 categories" in text
+
+
+def test_schema_lists_every_rule_category():
+    text = reviewprompt.REPORT_SCHEMA["finding"]["category"]
+    for category, _title, _lens in reviewprompt.CATEGORIES:
+        assert category in text, category

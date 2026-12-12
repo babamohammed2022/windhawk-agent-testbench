@@ -239,10 +239,43 @@ every answer. A cited line that does not point at the quoted snippet means the
 answer came from memory of an older revision: report it as unusable instead of
 using it. Self-review never proves the mod works.
 
+The scan covers 13 categories and 40 rules. Two of them exist because a mod
+inside `explorer.exe` that gets it wrong does not throw: it takes the desktop
+down. `crash.*` (a hook that calls itself instead of the saved original, an
+unchecked `FindWindowW`, a fixed buffer, a recursive function) and `shell.*`
+(`INFINITE` waits, blocking sends, re-entering user32 locks from a hook,
+terminating the host) are reported with the same severity buckets as the rest:
+`blocking` for what freezes or crashes the shell, `maintainer` for "restart the
+shell" decisions. When a mod targets `explorer.exe`, say out loud what runs on
+the host's UI thread and what waits without a deadline - a category with no
+match is a question to answer, not a pass.
+
 Background, evidence and the checklist: `docs/mod-review-prompt.md`. The packaged
 skill is `skills/windhawk-mod-review/SKILL.md`; `python3 -m awt.reviewprompt
 --schema` prints the JSON contract, and `python3 tests/unit/run_unit.py skills`
 checks the packaging stays consistent with the tool.
+
+## 4i. Running the mod for real (windhawk-ai-lab)
+The review is static. To find out whether a mod hangs or crashes `explorer.exe`,
+hand it to the external Windows lab instead of claiming a result:
+```bash
+python3 -m awt.labprep plan mod.wh.cpp --out lab/         # scenario.json + mod + notes
+python3 -m awt.labprep review report.md --mod mod.wh.cpp  # read what the runner published
+```
+Upload `lab/scenario.json` and `lab/active_mod.wh.cpp` to
+`babamohammed2022/windhawk-ai-lab`, download `latest/report.md` from its
+`ci-results` branch, then `review` it next to the static review.
+* A lab PASS is **not** an approval and **not** proof that the risky path ran: the
+  runner is Windows **Server** at 1024x768, its assertions only check that window
+  classes exist, the crash check reads Application events 1000/1001/1002, and the
+  scenario may never reach the code under suspicion. Quote the composed
+  "What this run does not prove" block instead of summarising it away.
+* The lab restarts `explorer.exe` on purpose before testing (and a tool mod can
+  leave two of them): a taskbar pid change is not a defect of the mod.
+* `mod-log.txt` empty or `mod_loaded: false` is a known log-capture gap on that
+  runner, not evidence that the mod failed to load.
+* Never write "tested on Windows" from a `plan` alone: `plan` writes files and
+  runs nothing.
 
 ## 4g. Simulated desktop lab
 For window/menu/flyout experiments use the additive lab, never the Wine verdict alone:

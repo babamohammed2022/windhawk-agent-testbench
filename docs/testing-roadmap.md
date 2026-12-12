@@ -182,6 +182,34 @@ DPI/tema/monitor diversi e risultati aggregati. Non riutilizzare una shell corro
 per il caso successivo. Conservare un controllo prima del rilascio per integrazione
 reale, injection, shell e simboli interni.
 
+### P1 — Un laboratorio Windows esterno, usato per quello che sa dire
+
+`babamohammed2022/windhawk-ai-lab` copre la parte P2 che non possiamo costruire
+qui: compila la mod con il clang di Windhawk, la inietta in un `explorer.exe`
+reale su un runner `windows-2025`, guida input sintetico, fa screenshot e legge
+gli eventi 1000/1001/1002. `python3 -m awt.labprep` fa da ponte (scenario in
+uscita, report in entrata) e rifiuta di leggere un PASS come approvazione.
+
+Cosa manca perché quel laboratorio diventi una vera verifica di comportamento, in
+ordine di valore:
+
+1. **asserzioni che possano fallire su un difetto**: oggi `assert` guarda solo
+   classi finestra esistenti/visibili; servono asserzioni su geometria, testo,
+   numero di finestre e — soprattutto — un modo per dire "l'host risponde
+   ancora entro N ms" (un `IsHungAppWindow` o un ping al thread UI), che è
+   l'unica misura diretta di un blocco;
+2. **DPI e risoluzione**: il runner è a 1024x768; una mod che sbaglia il DPI su
+   un monitor scaled non può fallire lì;
+3. **Windows client, non Server**: la shell di Server non è quella del client, e
+   le mod di taskbar/Start sono proprio quelle che dipendono dalla differenza;
+4. **shell restart come osservazione, non come assenza di evento**: il lab
+   riavvia Explorer di proposito, quindi il pid della tray va confrontato prima e
+   dopo *il caricamento della mod*, non prima e dopo il run.
+
+Fino ad allora il valore del laboratorio è quello che `labprep` dichiara: può
+**trovare** un crash o un blocco quando lo scenario lo raggiunge, non può
+**escluderlo** quando non lo raggiunge.
+
 ## Stato delle verifiche di questa iterazione
 
 In questo ambiente non sono disponibili Wine, MinGW e Xvfb; non ci sono un runner
