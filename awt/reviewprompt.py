@@ -786,10 +786,7 @@ def build_prompt(source, path=None, profile="new", commit="(the reviewed commit)
         "A match is a candidate, never a proof of correctness, and no match is "
         "not a clean bill of health either.",
         "- A model given this prompt can still be confidently wrong, as the "
-        "wiki warns. A finding from the scan is a candidate, never a proof of "
-        "correctness, and the scan matching nothing is not a clean bill of "
-        "health either.",
-        "- Nothing in this packet upgrades a verdict: compilation, injection and "
+        "wiki warns. Verify every finding against the code before acting.",        "- Nothing in this packet upgrades a verdict: compilation, injection and "
         "runtime behaviour stay `not_executed` until something really runs "
         "them.",
     ]
@@ -806,18 +803,87 @@ def build_prompt(source, path=None, profile="new", commit="(the reviewed commit)
     ), findings, described
 
 
+REPORT_SCHEMA = {
+    "schema": 1,
+    "tool": "awt.reviewprompt",
+    "produces": {
+        "--out": "markdown prompt packet: role, inputs, evidence, scan, method, "
+                 "checklist, output format, hard rules, limits",
+        "--json": "the object described here",
+        "exit": "0 = packet produced, 2 = usage/IO error",
+    },
+    "top_level": {
+        "mod": "metadata parsed from the // ==WindhawkMod== block: id, name, "
+               "version, author, description, include, exclude, architecture, "
+               "compilerOptions, lines",
+        "findings": "candidate defects, ordered by severity",
+        "evidence": "raw evidence sections (static_checks, apis, surfaces, "
+                    "analysis, lifecycle, tool_mod, has_readme)",
+        "limits": "the sentences an agent must repeat with any claim",
+    },
+    "finding": {
+        "id": "stable rule id, e.g. init.shell_work",
+        "category": "one of the checklist categories (lifetime, init, threads, "
+                    "hooks, hotpath, sideeffects, settings, ui, docs, scope)",
+        "severity": "blocking | maintainer | optional | note",
+        "confidence": "observed (in the 17 published reviews) | documented "
+                      "(a wiki rule) | inferred (plausible, not observed)",
+        "title": "one sentence",
+        "lines": "1-based line numbers in the reviewed file, at most 8",
+        "occurrences": "number of regex matches, not a defect count",
+        "why": "why it matters for the host process or the user",
+        "fix": "concrete correction",
+        "sample": "the first matching source line, truncated",
+    },
+    "invariants": [
+        "a finding is a candidate, never a verdict",
+        "no finding is not a clean bill of health",
+        "nothing here changes verdict.level or proves runtime behaviour",
+        "line numbers refer to the file passed in, not to a region offset",
+    ],
+}
+
+LIMITS = (
+    "This packet is a reconstruction of the reviewer's behaviour, not its "
+    "prompt. A scan match is a candidate, never a proof of correctness, and no "
+    "match is not a clean bill of health. Nothing here compiles, runs or "
+    "injects the mod, and nothing upgrades a verdict."
+)
+
+
+def report(prompt_path=None, described=None, findings=None):
+    return {
+        "schema": 1,
+        "mod": (described or {}).get("metadata", {}),
+        "findings": findings or [],
+        "evidence": described or {},
+        "limits": LIMITS,
+        "prompt_path": prompt_path,
+    }
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="awt.reviewprompt",
         description="Build a reconstructed Windhawk reviewer prompt for one mod.")
-    ap.add_argument("mod")
+    ap.add_argument("mod", nargs="?",
+                    help="the .wh.cpp to review (omitted with --schema)")
     ap.add_argument("--out", default=None,
                     help="write the prompt packet here (default: stdout)")
     ap.add_argument("--json", default=None,
                     help="write the risk-scan findings (and the evidence) as JSON")
     ap.add_argument("--profile", default="new", choices=["new", "update"])
+    ap.add_argument("--schema", action="store_true",
+                    help="print the machine-readable description of the JSON "
+                         "report (field meanings and invariants) and exit")
     ap.add_argument("--quiet", action="store_true", help="no human summary")
     args = ap.parse_args(argv)
+    if args.schema:
+        json.dump(REPORT_SCHEMA, sys.stdout, indent=2)
+        sys.stdout.write("\n")
+        return 0
+    if not args.mod:
+        ap.error("a mod file is required (or use --schema)")
     try:
         with open(args.mod, encoding="utf-8", errors="replace") as f:
             source = f.read()
@@ -836,8 +902,8 @@ def main(argv=None):
         sys.stdout.write(prompt)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
-            json.dump({"mod": described["metadata"], "findings": findings,
-                       "evidence": described}, f, indent=2, ensure_ascii=False)
+            json.dump(report(args.out, described, findings), f, indent=2,
+                      ensure_ascii=False)
     if not args.quiet:
         blocking = [f for f in findings if f["severity"] == "blocking"]
         maint = [f for f in findings if f["severity"] == "maintainer"]

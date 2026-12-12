@@ -228,7 +228,10 @@ against `scan.json`. Report `severity` (`blocking` / `maintainer` / `optional`) 
   decide for the author.
 * When a finding does not hold up, say so; the upstream process explicitly allows
   rejecting an AI finding with a reason.
-Background, evidence and the checklist: `docs/mod-review-prompt.md`.
+Background, evidence and the checklist: `docs/mod-review-prompt.md`. The packaged
+skill is `skills/windhawk-mod-review/SKILL.md`; `python3 -m awt.reviewprompt
+--schema` prints the JSON contract, and `python3 tests/unit/run_unit.py skills`
+checks the packaging stays consistent with the tool.
 
 ## 4g. Simulated desktop lab
 For window/menu/flyout experiments use the additive lab, never the Wine verdict alone:

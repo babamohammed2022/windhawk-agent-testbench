@@ -197,6 +197,8 @@ The packet is input for a model, not a verdict: every finding is a candidate wit
 `severity` and `confidence` (`observed` in the real reviews, `documented` in the
 wiki, `inferred` otherwise), and a clean scan is not a clean bill of health.
 Reconstruction, evidence and limits: [`docs/mod-review-prompt.md`](docs/mod-review-prompt.md).
+Packaged for agents, with front matter, procedure and success criteria:
+[`skills/windhawk-mod-review/SKILL.md`](skills/windhawk-mod-review/SKILL.md).
 
 **Roadmap (Italian): [reducing manual Windows testing](docs/testing-roadmap.md).**
 The highest-value next step is behavioural scenarios with assertions and clean vs
@@ -318,7 +320,12 @@ Details: [`docs/visual-diff.md`](docs/visual-diff.md).
   (`awt/pdb/`), the symbol matrix (`awt/symbols/`, `python3 -m awt.symbols`), the shared
   marker/verdict logic (`awt/verdict.py`), the execution backends (`awt/backends/`,
   `python3 -m awt.backends`), the dependency-free PNG reader/writer (`awt/png.py`) and
-  the visual comparison (`awt/visualdiff/`, `python3 -m awt.visualdiff`).
+  the visual comparison (`awt/visualdiff/`, `python3 -m awt.visualdiff`) and the
+  reconstructed reviewer prompt (`awt/reviewprompt.py`,
+  `python3 -m awt.reviewprompt`).
+- `skills/` — agent skills. `skills/windhawk-mod-review/` wraps the reviewer
+  prompt with a `SKILL.md` (when to use it, commands, rules, success criteria)
+  and a per-category checklist in `reference/`.
 - `configs/symbol-matrix.yaml` — the Windows builds Feature 1 checks against.
 - `configs/visual.example.yaml` — template for visual thresholds and reference sets
   (copy to the git-ignored `configs/visual.local.yaml`, or put `<mod>.visual.yaml`
