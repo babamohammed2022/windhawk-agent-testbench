@@ -207,6 +207,81 @@ and human approval are always `unavailable`/`not_verifiable_here`. Quote that li
 guess. `docs/pr-readiness.md` has the snapshot provenance and refresh procedure; keep the
 snapshot hashes verified with `python3 tests/unit/run_unit.py prgate`.
 
+## 4h. Reviewing a mod before submitting (the reconstructed AI reviewer)
+When asked "what is wrong with this mod?" or "does this look like the AI reviewer
+would accept it?", do not improvise a review and do not claim to have upstream's
+prompt (it is not public).
+```bash
+python3 -m awt.reviewprompt mod.wh.cpp --review --out review.md --json scan.json
+python3 -m awt.reviewprompt mod.wh.cpp --profile update      # update PR
+```
+`--review` composes the document in the upstream format (numbered findings,
+`Optional improvements`, `Code overview` with `Code regions` and `Side effects of
+interest`, `Next steps`); its first line says it is a reconstruction. Report its
+`blocking` items as candidates and its `Maintainer's call` items as decisions.
+Give `review-packet.md` to a model as the reviewer, then cross-check its findings
+against `scan.json`. Report `severity` (`blocking` / `maintainer` / `optional`) and
+`confidence` (`observed` = seen verbatim in the 17 published reviews,
+`documented` = a wiki rule, `inferred` = plausible, not observed) literally.
+* A scan match is a **candidate**, not a defect. A clean scan is **not** a clean
+  bill of health: say that. The scan is regex over comment-stripped text.
+* Never turn a finding into "verified", "tested" or "works". The scan compiles
+  nothing, runs nothing and never changes `verdict.level`.
+* `maintainer` findings (persistent registry/system changes, network, elevation,
+  overlap with an existing mod) are decisions: present facts and options, do not
+  decide for the author.
+* When a finding does not hold up, say so; the upstream process explicitly allows
+  rejecting an AI finding with a reason.
+If the code under review is your own, do not skip to judgement: run
+`python3 -m awt.reviewprompt mod.wh.cpp --self-review DIR`, answer one lens per
+call without the scan in context, run `--verify`, and then `--check-answers` on
+every answer. A cited line that does not point at the quoted snippet means the
+answer came from memory of an older revision: report it as unusable instead of
+using it. Self-review never proves the mod works.
+
+The scan covers 13 categories and 40 rules. Two of them exist because a mod
+inside `explorer.exe` that gets it wrong does not throw: it takes the desktop
+down. `crash.*` (a hook that calls itself instead of the saved original, an
+unchecked `FindWindowW`, a fixed buffer, a recursive function) and `shell.*`
+(`INFINITE` waits, blocking sends, re-entering user32 locks from a hook,
+terminating the host) are reported with the same severity buckets as the rest:
+`blocking` for what freezes or crashes the shell, `maintainer` for "restart the
+shell" decisions. When a mod targets `explorer.exe`, say out loud what runs on
+the host's UI thread and what waits without a deadline - a category with no
+match is a question to answer, not a pass.
+
+Background, evidence and the checklist: `docs/mod-review-prompt.md`. The packaged
+skill is `skills/windhawk-mod-review/SKILL.md`; `python3 -m awt.reviewprompt
+--schema` prints the JSON contract, and `python3 tests/unit/run_unit.py skills`
+checks the packaging stays consistent with the tool.
+
+## 4i. Running the mod for real (windhawk-ai-lab)
+The review is static. To find out whether a mod hangs or crashes `explorer.exe`,
+hand it to the external Windows lab instead of claiming a result:
+```bash
+python3 -m awt.labprep run mod.wh.cpp --yes               # the whole loop (~10 min of CI)
+python3 -m awt.labprep plan mod.wh.cpp --out lab/         # scenario.json + mod + notes
+python3 -m awt.labprep review report.md --mod mod.wh.cpp  # read what the runner published
+```
+`run` writes a `test/...` branch on the lab repository and dispatches its
+workflow: never call it without the user's go-ahead, and never without `--yes`.
+If the token cannot write there, say which of the two ways forward applies; do
+not retry the same push.
+Upload `lab/scenario.json` and `lab/active_mod.wh.cpp` to
+`babamohammed2022/windhawk-ai-lab`, download `latest/report.md` from its
+`ci-results` branch, then `review` it next to the static review.
+* A lab PASS is **not** an approval and **not** proof that the risky path ran: the
+  runner is Windows **Server** at 1024x768, its assertions only check that window
+  classes exist, the crash check reads Application events 1000/1001/1002, and the
+  scenario may never reach the code under suspicion. Quote the composed
+  "What this run does not prove" block instead of summarising it away.
+* The lab restarts `explorer.exe` on purpose before testing (and a tool mod can
+  leave two of them): a taskbar pid change is not a defect of the mod.
+* `mod-log.txt` empty or `mod_loaded: false` is a known log-capture gap on that
+  runner, not evidence that the mod failed to load.
+* Never write "tested on Windows" from a `plan` alone: `plan` writes files and
+  runs nothing.
+
 ## 4g. Simulated desktop lab
 For window/menu/flyout experiments use the additive lab, never the Wine verdict alone:
 ```bash

@@ -179,6 +179,67 @@ human approval). `ready_for_ci` means *no local blockers*, **not** "accepted" an
 not "will be merged"; the verdict always carries `not_verifiable_here`.
 Snapshot provenance, limits and refresh procedure: [`docs/pr-readiness.md`](docs/pr-readiness.md).
 
+## Reviewer prompt, reconstructed — finding defects in AI-written mods
+
+The `/ai-review` bot does not publish its prompt. This bench reconstructs its
+*behaviour* from 17 published review comments and turns it into a prompt packet
+plus a heuristic defect scan with line numbers — the fastest way to find the
+mistakes an AI-written mod usually ships with (work inside `Wh_ModInit`, threads
+that outlive `Wh_ModUninit`, hooks on hot APIs installed regardless of settings,
+missing DPI handling, undisclosed registry/network side effects):
+
+```bash
+python3 -m awt.reviewprompt mod.wh.cpp --review --out review.md   # the review itself
+python3 -m awt.reviewprompt mod.wh.cpp --out review-packet.md --json scan.json
+python3 -m awt.reviewprompt tests/fixtures/review-vibecoded.wh.cpp   # what it reports
+```
+
+`--review` composes the document in the same format as the published comments
+(identical opening lines, numbered findings, `Optional improvements`, `Code
+overview`): 13 categories and 40 rules, including a dedicated `leaks` one (GDI
+objects, handles, COM references, modules acquired and never released) and two
+about the host process itself — `crash` (a hook that calls itself instead of the
+saved original, an unchecked `FindWindowW`, a fixed buffer) and `shell`
+(`INFINITE` waits, blocking sends, re-entering user32 locks from a hook,
+`TerminateProcess` on the shell). Those two are why the scan exists for mods that
+target `explorer.exe`: getting them wrong does not throw an exception, it takes
+the desktop down.
+
+The packet is input for a model, not a verdict: every finding is a candidate with
+`severity` and `confidence` (`observed` in the real reviews, `documented` in the
+wiki, `inferred` otherwise), and a clean scan is not a clean bill of health.
+Reconstruction, evidence and limits: [`docs/mod-review-prompt.md`](docs/mod-review-prompt.md).
+Packaged for agents, with front matter, procedure and success criteria:
+[`skills/windhawk-mod-review/SKILL.md`](skills/windhawk-mod-review/SKILL.md).
+
+### Running it on Windows instead of reasoning about it
+
+The scan cannot tell you whether the mod freezes Explorer; a real runner can try.
+[`babamohammed2022/windhawk-ai-lab`](https://github.com/babamohammed2022/windhawk-ai-lab)
+compiles the mod with Windhawk's own clang, injects it into a real
+`explorer.exe` on a Windows runner, drives input, screenshots the desktop and
+reads the Application event log for crashes and hangs. This repository only
+connects the two ends and refuses to oversell the result:
+
+```bash
+python3 -m awt.labprep run mod.wh.cpp --yes               # push, dispatch, wait, read (~10 min)
+python3 -m awt.labprep plan mod.wh.cpp --out lab/        # or prepare the files by hand
+python3 -m awt.labprep review report.md --mod mod.wh.cpp # read what the runner published
+```
+
+`run` needs a token that may write to the lab repository; without it, the
+command fails with the two ways forward instead of a traceback.
+
+`review` prints the verdict, the environment, the assertions, the crash check and
+then **"What this run does not prove"**: the runner is Windows **Server** at
+1024x768, its assertions only check that window classes exist, events
+1000/1001/1002 miss a host that freezes without logging anything, and a PASS with
+open `crash`/`shell` candidates in the source means the scenario may never have
+reached that code. Details, and what was measured rather than assumed:
+[`docs/mod-review-prompt.md` §9c](docs/mod-review-prompt.md). Fixture: a real
+report published by the lab, kept verbatim in
+`tests/fixtures/lab/report-pass.md`.
+
 **Roadmap (Italian): [reducing manual Windows testing](docs/testing-roadmap.md).**
 The highest-value next step is behavioural scenarios with assertions and clean vs
 mod comparisons, followed by calibration against real Windhawk on Windows client.
@@ -299,7 +360,13 @@ Details: [`docs/visual-diff.md`](docs/visual-diff.md).
   (`awt/pdb/`), the symbol matrix (`awt/symbols/`, `python3 -m awt.symbols`), the shared
   marker/verdict logic (`awt/verdict.py`), the execution backends (`awt/backends/`,
   `python3 -m awt.backends`), the dependency-free PNG reader/writer (`awt/png.py`) and
-  the visual comparison (`awt/visualdiff/`, `python3 -m awt.visualdiff`).
+  the visual comparison (`awt/visualdiff/`, `python3 -m awt.visualdiff`) and the
+  reconstructed reviewer prompt (`awt/reviewprompt.py`,
+  `python3 -m awt.reviewprompt`) and the bridge to the external Windows runner
+  (`awt/labprep.py`, `python3 -m awt.labprep`).
+- `skills/` — agent skills. `skills/windhawk-mod-review/` wraps the reviewer
+  prompt with a `SKILL.md` (when to use it, commands, rules, success criteria)
+  and a per-category checklist in `reference/`.
 - `configs/symbol-matrix.yaml` — the Windows builds Feature 1 checks against.
 - `configs/visual.example.yaml` — template for visual thresholds and reference sets
   (copy to the git-ignored `configs/visual.local.yaml`, or put `<mod>.visual.yaml`

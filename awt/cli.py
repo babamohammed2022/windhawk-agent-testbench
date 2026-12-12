@@ -9,6 +9,9 @@
     python3 -m awt.cli desktop <mod.wh.cpp>                       (scripted Wine desktop lab)
     python3 -m awt.cli symbols <mod.wh.cpp> [--matrix file.yaml]   (== python3 -m awt.symbols)
     python3 -m awt.cli backends [--list-json]                     (== python3 -m awt.backends)
+    python3 -m awt.cli review <mod.wh.cpp> [--out packet.md]       (== python3 -m awt.reviewprompt)
+    python3 -m awt.cli lab plan <mod.wh.cpp> [--out lab]           (== python3 -m awt.labprep)
+    python3 -m awt.cli lab review <report.md> [--mod mod.wh.cpp]
 
 Exit codes are the same everywhere: 0 = a verdict exists (including `crashed`,
 which is a result about the mod), 1 = the mod did not compile, 3 = nothing could
@@ -55,6 +58,12 @@ def main(argv=None):
     if argv and argv[0] == "desktop":
         from . import desktop
         return desktop.main(argv[1:])
+    if argv and argv[0] == "review":
+        from . import reviewprompt
+        return reviewprompt.main(argv[1:])
+    if argv and argv[0] == "lab":
+        from . import labprep
+        return labprep.main(argv[1:] or None)
     if argv and argv[0] == "backends":
         # handled before argparse: `awt.cli backends --list-json` starts with an
         # option, which nargs=REMAINDER does not capture reliably.
@@ -95,6 +104,10 @@ def main(argv=None):
     s.add_argument("rest", nargs=argparse.REMAINDER)
     sub.add_parser("backends", help="list execution backends, or run one "
                                     "(== python3 -m awt.backends)")
+    sub.add_parser("review", help="reconstructed reviewer prompt + defect scan "
+                                  "(== python3 -m awt.reviewprompt)")
+    sub.add_parser("lab", help="prepare a windhawk-ai-lab scenario, or read its "
+                              "report (== python3 -m awt.labprep)")
     args = ap.parse_args(argv)
     if args.cmd == "symbols":
         from .symbols import cli as symbols_cli
