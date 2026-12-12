@@ -48,10 +48,18 @@ on:
       - ".github/workflows/windows-ci.yml"
   push:
     branches: [main]
+    # Kept in sync with the `pull_request` filter above. `tests/**` and
+    # `examples/**` matter here: a test that is platform-dependent passes on
+    # Linux and fails only on Windows (see tests/unit/test_desktop.py), so a
+    # change to `tests/**` merged to main has to be able to re-run this job
+    # instead of leaving the last Windows result attached to an older commit.
     paths:
       - "awt/**"
       - "shim/**"
       - "host/**"
+      - "targets/**"
+      - "examples/**"
+      - "tests/**"
       - ".github/workflows/windows-ci.yml"
 
 jobs:

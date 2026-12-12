@@ -9,7 +9,7 @@ Baseline observed here:
 
 | Command | Result |
 |---|---|
-| `./setup.sh` | exit 41 — `apt-get` cannot install `wine64` in this sandbox; no Wine, MinGW or Xvfb |
+| `./setup.sh` | exit 41 **in this sandbox** — `apt-get` cannot reach the archive here and the process is not root, so neither `wine64` nor `wine` installs; no Wine, MinGW or Xvfb (re-observed 2026-12-12). The same script succeeds on GitHub's `ubuntu-latest` runner: job `bench`, run `49003869319`, all 16 steps green — see the note below |
 | `./run.sh examples/hello-log.wh.cpp` | exit 3, `verdict.level = not_executed`, "the mod was neither compiled nor run" |
 | `./tests/run_tests.sh` | exit 2 — stage 1 (pure-Python unit tests) passed, 18 Wine acceptance checks **SKIPPED**, never passed |
 | `python3 -m awt.conformance` | exit 0 — 16 internal API functions implemented, 10 stubs, 0 missing (cached Windhawk 1.7.3 headers) |
@@ -17,6 +17,31 @@ Baseline observed here:
 Nothing in this document may be read as "the mod works on Windows". The purpose
 of the table is to make the difference explicit so that an agent can decide when
 to stop and say *not verifiable here*.
+
+The first row is a property of **this sandbox**, not of the testbench, and the two
+must not be confused. `setup.sh` exited 41 here on 2026-11-26 and again on
+2026-12-12 because the sandbox has no outbound access to the Ubuntu archive and
+runs as a non-root user, so `apt-get` can neither refresh its index nor acquire
+the lock. On the Linux CI runner the same script does install Wine, MinGW, Xvfb
+and MinHook; the epilogue of that run is recorded as the toolchain notices below.
+A sandbox-only `exit 41` therefore never means "the dependency is fabricated" or
+"CI must be red" — it means *this environment cannot check it*, and the CI run is
+the check. Everything in the table that concerns **Windows runtime behaviour**
+stays unaffected by this distinction: it is still verified by the CI runner, not
+here.
+
+CI evidence for the rows below (labels are the whole point — they say where a
+fact was observed):
+
+- Linux `bench` job, run `49003869319` on `238f0bb`: all 16 steps green, with
+  notices `wine64 = /usr/bin/wine64`, `wine = /usr/bin/wine`,
+  `x86_64-w64-mingw32-g++ = /usr/bin/x86_64-w64-mingw32-g++`,
+  `Xvfb = /usr/bin/Xvfb`, and
+  `tests/run_tests.sh exit=0 | unit: 427 passed, 0 failed, 7 skipped`.
+- Windows `native-windows` job, run `49002106833` on `c020c6c`: pass in 4m8s.
+  This job is **not** re-run by a push to `main` when the change touches only
+  `tests/**`, because the workflow's `push` path filter omits that directory; the
+  pull-request run is the evidence.
 
 | Real Windhawk behaviour | Testbench behaviour today (evidence) | Proposed action |
 |---|---|---|

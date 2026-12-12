@@ -190,6 +190,16 @@
     Wine-free unit tests; no new C++ was compiled or executed here. Any C++
     change would be unverified runtime behaviour, so the shim and the host were
     deliberately left unchanged in this branch.
+
+    Re-observed on 2026-12-12: same exit 41, same cause — **this sandbox** has no
+    route to the Ubuntu archive and is not root, so `apt-get update` cannot
+    refresh the index and `apt-get install` cannot take the lock. That is a
+    property of the sandbox, **not** of the testbench: on GitHub's
+    `ubuntu-latest` the same `setup.sh` installs Wine, MinGW, Xvfb and MinHook
+    and the `bench` job goes green (run `49003869319`, all 16 steps). Corollary
+    for the next agent: an `exit 41` read here is *not verifiable in this
+    environment*, and the CI run is the evidence — do not "fix" `setup.sh` again
+    on the strength of a sandbox failure, and do not claim Wine ran here.
 32. **Several requested APIs are not in the cached official headers.**
     `Wh_ListValues`, `Wh_GetModName`, `Wh_IsLocalMod`,
     `Wh_SetFunctionHookDirect` and its variants, and a `WH_TOOL_MOD` constant
