@@ -34,10 +34,17 @@ and this repository (no Wine, no network, no Windows).
 2. Produce the packet and the scan:
 
    ```bash
-   python3 -m awt.reviewprompt mod.wh.cpp --out /tmp/review-packet.md \
-       --json /tmp/scan.json
+   python3 -m awt.reviewprompt mod.wh.cpp --review --out /tmp/review.md \
+       --json /tmp/scan.json          # the review, in the upstream format
+   python3 -m awt.reviewprompt mod.wh.cpp --out /tmp/review-packet.md
    python3 -m awt.reviewprompt mod.wh.cpp --profile update   # for an update PR
    ```
+
+   `--review` is the deliverable: it composes the document itself, with the
+   same four opening lines, the numbered findings, `Optional improvements`,
+   `Code overview` (`Code regions` + `Side effects of interest`) and `Next
+   steps` as the published comments. Its first line states that it is a
+   reconstruction, and it says how many candidates it used.
 
    `--schema` prints the JSON contract (field meanings and invariants) without
    touching a file.
@@ -117,12 +124,14 @@ only when the user is actually preparing a pull request.
 
 ## Success criteria
 
+* `--review` produced a document whose frame matches the upstream format, or
+  the reason it could not.
 * The packet exists and `/tmp/scan.json` validates against `--schema`.
 * If the code is your own: every answer file passed `--check-answers` (exit 0),
   or its findings are reported as unusable.
 * Every reported finding has `lines`, a snippet and a severity bucket.
-* At least the five categories that dominate real reviews are addressed
-  explicitly: lifetime/unload, init-time work, hot-path cost, DPI, disclosure
+* At least the six categories that dominate real reviews are addressed
+  explicitly (lifetime, init, hot path, leaks, DPI, disclosure): lifetime/unload, init-time work, hot-path cost, DPI, disclosure
   of side effects — either with a finding or with "checked, nothing found, and
   here is why".
 * The report contains the limits sentence verbatim where a reader could

@@ -212,9 +212,13 @@ When asked "what is wrong with this mod?" or "does this look like the AI reviewe
 would accept it?", do not improvise a review and do not claim to have upstream's
 prompt (it is not public).
 ```bash
-python3 -m awt.reviewprompt mod.wh.cpp --out review-packet.md --json scan.json
+python3 -m awt.reviewprompt mod.wh.cpp --review --out review.md --json scan.json
 python3 -m awt.reviewprompt mod.wh.cpp --profile update      # update PR
 ```
+`--review` composes the document in the upstream format (numbered findings,
+`Optional improvements`, `Code overview` with `Code regions` and `Side effects of
+interest`, `Next steps`); its first line says it is a reconstruction. Report its
+`blocking` items as candidates and its `Maintainer's call` items as decisions.
 Give `review-packet.md` to a model as the reviewer, then cross-check its findings
 against `scan.json`. Report `severity` (`blocking` / `maintainer` / `optional`) and
 `confidence` (`observed` = seen verbatim in the 17 published reviews,

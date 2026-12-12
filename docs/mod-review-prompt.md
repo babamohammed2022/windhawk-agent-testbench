@@ -346,6 +346,71 @@ Esempio su un campione che riproduce i difetti osservati
 
 ---
 
+## 9a. La review composta, e la categoria "leaks"
+
+Il pacchetto (§6) serviva a far scrivere la review a un modello. Ora lo strumento
+la compone anche da solo, **nello stesso formato** dei commenti reali:
+
+```bash
+python3 -m awt.reviewprompt mod.wh.cpp --review --out review.md
+```
+
+Il confronto è verificabile: le quattro righe di apertura (`### Submission
+review`, il disclaimer "done by Claude", il "Remember: …", il "Please address…")
+sono **byte-identiche in tutte le 17 review** e lo strumento le riproduce
+esattamente (test: `tests/unit/test_review_format.py`). Seguono i finding
+numerati con snippet e correzione, `<details> Optional improvements`, `<details>
+Code overview` con **Code regions** e **Side effects of interest**, e `Next
+steps`. Le differenze sono deliberate e dichiarate:
+
+* la prima riga è un commento di provenienza: `<!-- composed by awt.reviewprompt
+  from N heuristic candidate(s); this is a reconstruction … not an upstream
+  review -->`;
+* i finding `maintainer` restano nella lista numerata ma sono etichettati
+  **"Maintainer's call. … decisions, not defects"**, perché il bot reale li
+  separa e decide lui;
+* la sintesi dice quanti candidati ha usato, quante righe ha il file e che
+  **niente è stato compilato o eseguito**;
+* in fondo c'è un blocco **Limits** che il bot non ha, perché il bot ha un
+  modello che ha letto il codice e questo strumento no.
+
+### Categoria "leaks" (nuova)
+
+Prima esistevano solo due regole sui leak (`Wh_GetStringSetting` senza free, pin
+dei moduli). Ora c'è una categoria dedicata con sei regole, perché in un processo
+longevo come Explorer i leak sono fra i difetti più costosi e più invisibili:
+
+| Regola | Cosa cerca | Severità | Confidenza |
+| --- | --- | --- | --- |
+| `leaks.gdi_object` | `CreatePen`/`CreateFont`/`GetDC`/`CreateSolidBrush`/… **senza** nessun `DeleteObject`/`ReleaseDC`/`DeleteDC` nel file | blocking | observed |
+| `leaks.handle_per_call` | `OpenProcess`/`CreateToolhelp32Snapshot`/`RegOpenKeyEx`/… senza `CloseHandle`/`FindClose`/`RegCloseKey` | blocking | observed |
+| `leaks.com_interface` | `CoCreateInstance`/`SHCreateItemFromParsingName`/… senza `->Release()` né `ComPtr` | blocking | observed |
+| `leaks.thread_handle` | thread creato e mai joinato/chiuso | optional | observed |
+| `leaks.allocation_without_free` | `malloc`/`new`/`LocalAlloc`/… senza free corrispondente | optional | inferred |
+| `leaks.module_reference` | `GetModuleHandleEx`/`LoadLibrary` senza `FreeLibrary` | optional | observed |
+
+Le tre regole `blocking` sono quelle che, in un processo che l'utente tiene
+aperto tutto il giorno, esauriscono il limite di 10 000 oggetti GDI o accumulano
+handle fino al fallimento — un guasto che si manifesta come "Explorer ha smesso
+di disegnare", non come un bug di questa mod.
+
+Esempio su un campione costruito apposta (`tests/fixtures/review-leaks.wh.cpp`):
+
+```
+blocking   line 15,16,17,21  GDI or User object acquired per call
+blocking   line 32           COM interface acquired and never released
+blocking   line 40           Kernel handle acquired in a function that returns early
+optional   line 55           Thread started, nothing ever joins or closes it
+```
+
+Nota sul metodo: la regola GDI si spegne appena il file contiene **un**
+`DeleteObject`/`ReleaseDC`, quindi non segue il singolo percorso (un pen creato
+nella riga 15 e cancellato solo nel ramo d'errore passa). È un limite noto delle
+euristiche testuali, non un giudizio: la lente `leaks` del protocollo (§9b)
+chiede proprio di indicare il sito di rilascio su **ogni** percorso di uscita.
+
+Totale attuale: **11 categorie, 33 regole, 11 lenti**.
+
 ## 9b. Auto-interrogazione: può l'agente fare il reviewer di se stesso?
 
 Sì, ma non come "rileggi il tuo codice e sii critico". Quel prompt non funziona,

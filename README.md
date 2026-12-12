@@ -189,9 +189,15 @@ that outlive `Wh_ModUninit`, hooks on hot APIs installed regardless of settings,
 missing DPI handling, undisclosed registry/network side effects):
 
 ```bash
+python3 -m awt.reviewprompt mod.wh.cpp --review --out review.md   # the review itself
 python3 -m awt.reviewprompt mod.wh.cpp --out review-packet.md --json scan.json
 python3 -m awt.reviewprompt tests/fixtures/review-vibecoded.wh.cpp   # what it reports
 ```
+
+`--review` composes the document in the same format as the published comments
+(identical opening lines, numbered findings, `Optional improvements`, `Code
+overview`): 11 categories, including a dedicated `leaks` one for GDI objects,
+handles, COM references and modules acquired and never released.
 
 The packet is input for a model, not a verdict: every finding is a candidate with
 `severity` and `confidence` (`observed` in the real reviews, `documented` in the

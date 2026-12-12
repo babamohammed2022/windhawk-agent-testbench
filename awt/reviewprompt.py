@@ -13,6 +13,7 @@ checks, API inventory, shell surfaces, detected risk patterns).
     python3 -m awt.reviewprompt mod.wh.cpp --profile update    # update PR
     python3 -m awt.reviewprompt mod.wh.cpp --self-review DIR    # full protocol
     python3 -m awt.reviewprompt mod.wh.cpp --lens lifetime      # one probe
+    python3 -m awt.reviewprompt mod.wh.cpp --review             # the review itself
     python3 -m awt.reviewprompt mod.wh.cpp --verify             # adversarial pass
     python3 -m awt.reviewprompt mod.wh.cpp --check-answers a.md  # check an answer
 
@@ -61,6 +62,10 @@ CATEGORIES = (
     ("settings", "Settings and features",
      "Every setting actually gates its work, reload vs. re-read, defaults, "
      "dead code when a feature is off, unused settings, wrong types."),
+    ("leaks", "Leaks and resource lifetimes",
+     "Handles, GDI/User objects, memory, COM references and modules that are "
+     "acquired and never released, especially once per call or per "
+     "enable/disable cycle."),
     ("ui", "UI, DPI and localisation",
      "Per-monitor DPI, scaling, theme, fonts, hardcoded text, matching on "
      "localised strings, resize and multi-monitor geometry."),
@@ -351,6 +356,111 @@ RULES = (
         "why": "GetModuleHandleExW increments a reference count; forgetting the "
                "FreeLibrary leaks one per enable/disable cycle.",
         "fix": "Release the handle in Wh_ModUninit (hooks are already removed).",
+    },
+    {
+        "id": "leaks.gdi_object",
+        "category": "leaks",
+        "severity": "blocking",
+        "confidence": "observed",
+        "title": "GDI or User object acquired per call",
+        "pattern": r"\b(CreatePen|CreateSolidBrush|CreateCompatibleDC|"
+                   r"CreateCompatibleBitmap|CreateFont\w*|CreateIcon\w*|"
+                   r"CreateBitmap|GetDC|GetWindowDC|GetDCEx|BeginPaint|"
+                   r"CreateMenu|CreatePopupMenu|CreateWindowEx[AW]?|"
+                   r"LoadBitmap[AW]?|LoadImage[AW]?)\s*\(",
+        "requires_absent": r"\b(DeleteObject|DeleteDC|ReleaseDC|EndPaint|"
+                           r"DestroyMenu|DestroyWindow|DestroyIcon|"
+                           r"DeleteMenu)\s*\(",
+        "why": "GDI objects are per-process limited (10 000 by default) and "
+               "User handles are pooled. A pen, brush, font, DC or bitmap "
+               "created in a paint handler and never deleted exhausts the "
+               "process after minutes of use, and the failure looks like "
+               "'the host stopped drawing', not like a bug in this mod.",
+        "fix": "Create the object once and cache it, or delete it on every "
+               "path (including early returns). Prefer a RAII holder so an "
+               "exception or a return cannot skip the delete.",
+    },
+    {
+        "id": "leaks.handle_per_call",
+        "category": "leaks",
+        "severity": "blocking",
+        "confidence": "observed",
+        "title": "Kernel handle acquired in a function that returns early",
+        "pattern": r"\b(OpenProcess|OpenThread|CreateFile[AW]?|CreateEvent[AW]?|"
+                   r"CreateMutex[AW]?|CreateSemaphore[AW]?|CreateToolhelp32Snapshot|"
+                   r"RegOpenKeyEx?[AW]?|FindFirstFile[AW]?|CreateActCtx[AW]?)\s*\(",
+        "requires_absent": r"\b(CloseHandle|RegCloseKey|FindClose|"
+                           r"ReleaseActCtx)\s*\(",
+        "why": "Every successful call owns a handle. Without a close on every "
+               "path the host leaks one per invocation, and Explorer can hold "
+               "the leaked handle indefinitely because the mod runs inside it.",
+        "fix": "Close on every path, or hold the handle in a small RAII type; "
+               "check the call result before using the handle.",
+    },
+    {
+        "id": "leaks.thread_handle",
+        "category": "leaks",
+        "severity": "optional",
+        "confidence": "observed",
+        "title": "Thread started, nothing ever joins or closes it",
+        "pattern": r"\bCreateThread\s*\(|\b_beginthreadex\s*\(|"
+                   r"\bstd::thread\b",
+        "requires_absent": r"\b(join|Join|WaitForSingleObject)\s*\(|"
+                           r"\bCloseHandle\s*\(\s*\w*[hH]\w*[Tt]hread",
+        "why": "The reviews ask for the handle to be kept and joined; a "
+               "thread that is neither joined nor closed leaks the handle and, "
+               "worse, keeps running after the mod is unloaded.",
+        "fix": "Keep the handle or std::thread, join it in Wh_ModUninit, then "
+               "close it.",
+    },
+    {
+        "id": "leaks.com_interface",
+        "category": "leaks",
+        "severity": "blocking",
+        "confidence": "observed",
+        "title": "COM interface acquired and never released",
+        "pattern": r"\b(CoCreateInstance|SHCreateItemFromParsingName|"
+                   r"SHGetDesktopFolder|SHGetKnownFolderItem|"
+                   r"CoCreateInstanceFromApp|RoGetActivationFactory|"
+                   r"CreateDXGIFactory\w*|ID2D1Factory)\s*\(",
+        "requires_absent": r"->\s*Release\s*\(|\bComPtr\b|\bwil::com_ptr\b|"
+                           r"\bMicrosoft::WRL::ComPtr\b|\bCComPtr\b",
+        "why": "Each successful call adds a reference. In a long-lived host "
+               "process the leak accumulates on every enable/disable or on "
+               "every call, and the object can keep a module loaded or a "
+               "thread alive.",
+        "fix": "Use a ComPtr, or call Release() on every path. For shell "
+               "items also release the child item, not only the parent.",
+    },
+    {
+        "id": "leaks.allocation_without_free",
+        "category": "leaks",
+        "severity": "optional",
+        "confidence": "inferred",
+        "title": "Allocation whose matching free is not visible",
+        "pattern": r"\b(malloc|calloc|realloc|new\s+[A-Za-z_]|"
+                   r"LocalAlloc|GlobalAlloc|HeapAlloc|StrDup[AW]?|"
+                   r"SHGetPathFromIDList\w*)\s*\(|\bnew\s+[A-Za-z_]",
+        "requires_absent": r"\b(free|delete|delete\[\]|LocalFree|GlobalFree|"
+                           r"HeapFree|CoTaskMemFree)\s*[\[(]",
+        "why": "A buffer allocated per call and never freed is the classic "
+               "long-run growth in a host process that never restarts.",
+        "fix": "Pair every allocation with its free, on every path, or use a "
+               "container or a smart pointer.",
+    },
+    {
+        "id": "leaks.module_reference",
+        "category": "leaks",
+        "severity": "optional",
+        "confidence": "observed",
+        "title": "Module reference taken and never released",
+        "pattern": r"GET_MODULE_HANDLE_EX_FLAG_PIN|GetModuleHandleEx\w*|"
+                   r"\bLoadLibrary(?:Ex)?[AW]?\s*\(",
+        "requires_absent": r"\bFreeLibrary\s*\(",
+        "why": "GetModuleHandleExW and LoadLibrary add a reference; the reviews "
+               "found up to nine leaked references on shell32.dll per "
+               "enable/disable cycle.",
+        "fix": "Release the handle in Wh_ModUninit, after the hooks are gone.",
     },
     {
         "id": "sideeffects.string_leak",
@@ -831,6 +941,14 @@ LENSES = {
         "code do when it is off, and is that visible? For each value read: is "
         "it clamped, freed, applied immediately, or does it need a reload?",
     ),
+    "leaks": (
+        "Assume the host process runs for days and the mod is toggled a "
+        "hundred times. For every object, handle, buffer, COM interface, "
+        "module and thread the file acquires: point at the site that releases "
+        "it, on every early-return path. Name the ones with no release, and "
+        "say whether the leak is per call, per paint, or per enable/disable "
+        "cycle. A comment claiming a release is not a release: quote the call.",
+    ),
     "ui": (
         "Assume a 150 % monitor, a dark theme and a non-English UI. Which "
         "sizes, colours and strings in this file break? Quote the constants.",
@@ -911,6 +1029,27 @@ For each item answer in exactly this shape:
 """
 
 SEVERITY_ORDER = {"blocking": 0, "maintainer": 1, "optional": 2, "note": 3}
+
+SEVERITY_LABELS = {
+    "blocking": "blocking — the author must fix this",
+    "maintainer": "maintainer's call",
+    "optional": "optional",
+    "note": "note",
+}
+
+FINDING_KINDS = {
+    "lifetime": "Unload and lifetime safety",
+    "init": "Work done at init",
+    "threads": "Threads and blocking",
+    "hooks": "Hook correctness",
+    "hotpath": "Cost on hot paths",
+    "sideeffects": "Changes outside the process",
+    "settings": "Settings",
+    "leaks": "Leaks and resources",
+    "ui": "UI, DPI and localisation",
+    "docs": "Metadata, README, submission",
+    "scope": "Scope and overlap",
+}
 
 
 def lenses():
@@ -999,6 +1138,174 @@ def self_review_protocol(path, source, out_dir, commit="(HEAD)"):
                                             count=len(findings)))
     return written, findings, plan
 
+
+
+REVIEW_NOTE = (
+    "_Note: This review was done by Claude. Due to the amount of submissions, "
+    "doing a fully manual review for each pull request is no longer feasible. "
+    "Thank you for understanding._")
+REVIEW_REMEMBER = (
+    "Remember: The AI reviewer can be wrong - it may misread code, flag correct "
+    "code as broken, or suggest changes that make things worse. Treat its "
+    "findings as suggestions to verify, not instructions to follow blindly. "
+    "You're responsible for the code you submit, so if a finding doesn't hold "
+    "up, say so instead of changing working code to satisfy it.")
+REVIEW_PROVENANCE = (
+    "<!-- composed by awt.reviewprompt from {scan} heuristic candidate(s); this "
+    "is a reconstruction of the /ai-review format, not an upstream review -->")
+
+
+def _severity_counts(findings):
+    counts = {key: 0 for key in SEVERITY_ORDER}
+    for finding in findings:
+        counts[finding["severity"]] = counts.get(finding["severity"], 0) + 1
+    return counts
+
+
+def _format_finding(index, finding):
+    lines = ", ".join(str(n) for n in finding["lines"]) or "?"
+    if len(finding["lines"]) > 1:
+        lines = "lines " + lines
+    else:
+        lines = "line " + lines
+    sample = finding["sample"].strip()
+    body = ["**%d. %s (%s)**" % (index, finding["title"], lines), ""]
+    if sample:
+        body += ["```cpp", sample, "```", ""]
+    body += ["**%s.** %s" % (SEVERITY_LABELS[finding["severity"]].capitalize(),
+                             finding["why"]), "",
+             "Fix: %s" % finding["fix"]]
+    body += ["", "_Rule `%s`, confidence: %s._" % (finding["id"],
+                                                   finding["confidence"])]
+    return "\n".join(body)
+
+
+def _format_notes(findings):
+    if not findings:
+        return ("_None. That is not a statement that nothing is wrong: the scan "
+                "cannot see what it has no pattern for._")
+    out = []
+    for finding in findings:
+        lines = ", ".join(str(n) for n in finding["lines"]) or "?"
+        fix = finding["fix"].rstrip()
+        if not fix.endswith((".", "?", "!")):
+            fix += "."
+        out.append("- **%s** (%s): %s" % (finding["title"], lines, fix))
+    return "\n".join(out)
+
+
+def _format_side_effects(source, findings):
+    groups = {
+        "registry": r"Reg[A-Z]\w*",
+        "rete": r"WinHttp\w*|Internet\w*|socket|connect|sendto",
+        "processi": r"CreateProcess[AW]?|ShellExecute(?:Ex)?[AW]?|WinExec",
+        "input sintetico": r"SendInput|keybd_event|mouse_event",
+        "impostazioni di sistema": r"SystemParametersInfo\w*|PowerSetActive\w*|"
+                                   r"SetDefaultEndpoint|SetDisplayConfig",
+        "file": r"CreateFile[AW]?|ReadFile|WriteFile|SHGetFolderPath\w*",
+        "IPC/COM": r"CoCreateInstance|SHCreateItemFromParsingName|"
+                   r"SHGetDesktopFolder|WM_COPYDATA|SendMessage",
+    }
+    code = _strip_comments(source).splitlines()
+    entries = []
+    for label, pattern in groups.items():
+        regex = re.compile(pattern)
+        hits = [i + 1 for i, line in enumerate(code) if regex.search(line)]
+        if hits:
+            entries.append("- Line %s: %s." % (", ".join(str(n) for n in hits[:6]),
+                                               label))
+    findings_of_kind = [f for f in findings if f["category"] == "sideeffects"]
+    if findings_of_kind:
+        entries.append("- From the scan: %s."
+                       % "; ".join("%s (%s)" % (f["title"],
+                                                ", ".join(map(str, f["lines"])))
+                                   for f in findings_of_kind))
+    if not entries:
+        return "_No external side effect pattern detected._"
+    return ("_Line numbers only: this is a pattern match, not an execution. "
+            "Each item still needs the 'what restores it / what is disclosed' "
+            "answer._\n\n" + "\n".join(entries))
+
+
+def _format_regions(source, findings):
+    lines = source.splitlines()
+    touched = sorted({n for f in findings for n in f["lines"]})
+    if not touched:
+        return "_No region was flagged. The file has %d lines._" % len(lines)
+    out = []
+    for number in touched:
+        if 0 < number <= len(lines):
+            text = lines[number - 1].strip()[:120]
+            if not text:
+                out.append("- Line %d: (blank line)" % number)
+                continue
+            out.append("- Line %d: `%s`" % (number, text.replace("`", "'")))
+    if len(touched) < len(lines):
+        out.append("- Unflagged: lines %d–%d."
+                   % (touched[-1] + 1, len(lines)) if touched[-1] < len(lines)
+                   else "")
+    return "\n".join([line for line in out if line])
+
+
+def compose_review(source, path=None, findings=None, described=None,
+                   commit="(working tree)", profile="new"):
+    """Compose the review itself in the shape the /ai-review bot posts.
+
+    The content is the scan's, phrased in the reviewer's structure. It carries
+    its own provenance line so nobody mistakes it for an upstream review.
+    """
+    findings = scan(source) if findings is None else findings
+    described = described or _describe(source, path)
+    counts = _severity_counts(findings)
+    blocking = [f for f in findings if f["severity"] in ("blocking", "maintainer")]
+    optional = [f for f in findings if f["severity"] == "optional"]
+    ordered = sorted(blocking, key=lambda f: (SEVERITY_ORDER[f["severity"]],
+                                              f["lines"] or [0]))
+    mod = described["metadata"]
+    out = [REVIEW_PROVENANCE.format(scan=len(findings)), "",
+           "### Submission review", "", REVIEW_NOTE, "", REVIEW_REMEMBER, "",
+           "Please address the following issues. The items in the collapsed "
+           "sections are optional, so it's your call whether to address them.",
+           "", "---", ""]
+    if counts["blocking"] == 0 and counts["maintainer"] == 0:
+        summary = "No blocking issues. This looks good to merge."
+    else:
+        summary = ("%d blocking candidate(s) and %d maintainer question(s) "
+                   "found by a static scan of `%s` (%d lines, commit %s). "
+                   "Nothing here was compiled or executed."
+                   % (counts["blocking"], counts["maintainer"],
+                      mod.get("id") or os.path.basename(path or "mod"),
+                      mod.get("lines", source.count("\n") + 1), commit))
+    out += [summary, ""]
+    if blocking:
+        out += ["The numbered items below are the ones that need an answer. "
+                "Items marked _maintainer's call_ are decisions, not defects: "
+                "the facts are given so the decision can be taken.", ""]
+    for index, finding in enumerate(ordered, start=1):
+        out += [_format_finding(index, finding), ""]
+    out += ["<details><summary>Optional improvements</summary>", "<p>", "",
+            "Minor polish — none of this affects users, so it's your call.", "",
+            _format_notes(optional), "", "</p>", "</details>", ""]
+    out += ["<details><summary>Code overview</summary>", "<p>", "",
+            "For the maintainer: a map of what the scan flagged and what it "
+            "reaches outside the process. Descriptive only — anything that "
+            "needs a change is listed above. Line numbers refer to `%s`."
+            % commit, "", "**Code regions**", "",
+            _format_regions(source, findings), "", "**Side effects of interest**",
+            "", _format_side_effects(source, findings), "", "</p>", "</details>", ""]
+    out += ["---", "",
+            "**Limits.** A candidate is not a defect: the scan matches text, "
+            "cannot see macros or `#if`, compiles nothing, runs nothing and "
+            "upgrades no verdict. A confirmed finding still has to be checked "
+            "against the source by a reader, and behaviour still has to be "
+            "observed on real Windows.", ""]
+    if profile == "new":
+        out += ["**Next steps:**", "",
+                "* `/ai-review` - after pushing fixes, to get a review of the "
+                "updated code.", "",
+                "* `/ready-for-reviewer` - once you're satisfied, to hand it to "
+                "a human reviewer.", ""]
+    return "\n".join(out)
 
 
 ANSWER_CHECK_TEMPLATE = """\
@@ -1164,6 +1471,8 @@ REPORT_SCHEMA = {
                     "cited regions of the source",
         "--self-review": "a directory: 00-packet.md, one file per lens, "
                          "99-verification.md and README.txt with the order",
+        "--review": "the composed review, in the upstream format, from the "
+                    "scan findings; the first line states its provenance",
         "--check-answers": "mechanical check of an answer file: every quoted "
                            "snippet must exist in the source and every cited "
                            "line number must point at it",
@@ -1231,6 +1540,9 @@ def main(argv=None):
     ap.add_argument("--json", default=None,
                     help="write the risk-scan findings (and the evidence) as JSON")
     ap.add_argument("--profile", default="new", choices=["new", "update"])
+    ap.add_argument("--commit", default="(working tree)",
+                    help="the commit the review refers to; printed, not "
+                         "verified")
     ap.add_argument("--lens", default=None,
                     help="emit only one probe lens (%s) with no author context"
                          % ", ".join(LENSES))
@@ -1241,6 +1553,9 @@ def main(argv=None):
                     help="write the whole protocol to DIR: packet, one probe "
                          "per lens, verification pass and a README with the "
                          "order to run them in")
+    ap.add_argument("--review", action="store_true",
+                    help="compose the review itself, in the upstream "
+                         "/ai-review format, from the scan findings")
     ap.add_argument("--check-answers", default=None, metavar="FILE",
                     help="mechanically check a lens answer against the source: "
                          "every quoted snippet must exist and every cited line "
@@ -1301,6 +1616,26 @@ def main(argv=None):
                 print("     %-12s %s" % (kind, name), file=sys.stderr)
             print("     run each file as a separate model call; see README.txt",
                   file=sys.stderr)
+        return 0
+
+    if args.review:
+        findings = scan(source)
+        text = compose_review(source, args.mod, findings=findings,
+                              commit=args.commit, profile=args.profile)
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as handle:
+                handle.write(text)
+        else:
+            sys.stdout.write(text)
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as handle:
+                json.dump(report(args.out, _describe(source, args.mod), findings),
+                          handle, indent=2, ensure_ascii=False)
+        if not args.quiet:
+            counts = _severity_counts(findings)
+            print("---- review composed: %d blocking, %d maintainer, %d optional"
+                  % (counts["blocking"], counts["maintainer"],
+                     counts["optional"]), file=sys.stderr)
         return 0
 
     if args.lens or args.verify:
