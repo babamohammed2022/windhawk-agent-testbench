@@ -106,8 +106,17 @@ def fake_build(mod_path, sandbox, settings_override=None):
 
 
 def enter_ready(stack, root):
-    """Enter the prerequisite patches into an ExitStack; no toolchain is used."""
+    """Enter the prerequisite patches into an ExitStack; no toolchain is used.
+
+    The hybrid desktop is Linux-only (`missing_prerequisites` says so when
+    `sys.platform != "linux"`), and these tests may run on the Windows CI job.
+    The platform is part of what "ready" means here rather than a toolchain
+    detail, so it is patched explicitly: without it the orchestration returns
+    `not_executed` before the code under test runs, which is exactly what the
+    four tests below were failing on.
+    """
     stack.enter_context(patch.object(desktop, "ROOT", Path(root)))
+    stack.enter_context(patch.object(desktop.sys, "platform", "linux"))
     stack.enter_context(patch.object(desktop.builder, "missing_toolchain", return_value=[]))
     stack.enter_context(patch.object(desktop.host_env, "find_wine", return_value="wine"))
     stack.enter_context(patch.object(desktop.preview, "find_wineserver", return_value="wineserver"))
@@ -325,3 +334,15 @@ def test_mod_analysis_is_written_when_prerequisites_are_absent():
     assert any("internal-symbols:" in x
                for x in result["verification"]["not_verifiable_here"])
     assert not result["artifacts"]
+
+
+def test_the_tests_above_are_platform_independent_by_construction():
+    """Guard for the regression that made `native-windows` red.
+
+    `enter_ready` must neutralise the Linux-only prerequisite, or on the Windows
+    CI job `generate()` returns `not_executed` and every assertion about
+    build failures, timeouts and profiles silently measures nothing.
+    """
+    with temporary() as td, ExitStack() as stack:
+        enter_ready(stack, td)
+        assert desktop.missing_prerequisites() == []
