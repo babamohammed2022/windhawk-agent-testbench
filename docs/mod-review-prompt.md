@@ -1,0 +1,363 @@
+# Il prompt del reviewer Windhawk, ricostruito — e come usarlo per trovare i difetti delle mod "vibecoded"
+
+Questo documento ricostruisce **il comportamento** del revisore AI di
+`ramensoftware/windhawk-mods` (`/ai-review`, bot `windhawk-reviewer`), non il suo
+prompt letterale: il prompt non è pubblico. La ricostruzione si basa su
+**17 commenti di review pubblicati** (scaricati il 2026-12-12, tutti del bot,
+tra le 07:06 e le 15:51 UTC), sui workflow del repository, sul validatore
+`pr_validation.py` vendorizzato qui, e sulle pagine di wiki che le review
+citano. Ogni affermazione qui sotto è ancorata a una di queste fonti.
+
+Per usarlo su una mod concreta:
+
+```bash
+python3 -m awt.reviewprompt mod.wh.cpp --out review-packet.md --json scan.json
+```
+
+`awt/reviewprompt.py` produce un pacchetto pronto da dare a un agente/modello
+(prompt + evidenze + sospetti con numeri di riga) e un elenco di difetti
+candidati con severità, confidenza, causa e correzione.
+
+---
+
+## 1. Cosa si può ricostruire e cosa no
+
+| Elemento | Stato | Fonte |
+| --- | --- | --- |
+| Ruolo, tono, disclaimer, struttura dell'output | **Ricostruito fedelmente** (17/17 review identiche nella cornice) | commenti del bot |
+| Ordine e contenuto dei controlli | **Ricostruito** (sezioni, priorità, esempi ricorrenti) | 17 commenti + wiki |
+| Regole deterministiche (metadati, PR, keyword) | **Non è un prompt**: è `pr_validation.py` | vendorizzato in `third_party/` |
+| Testo esatto del system prompt, modello, temperatura, numero di token, strumenti | **Non ricostruibile** | — |
+| "Claude Opus 5.5" | Citato in una sola review (PR #8657), non verificabile altrove | commento 7654910417 |
+| Modello usato | Il disclaimer dice *Claude*; il template PR chiede all'autore quale AI ha usato | 17/17 commenti |
+
+Nota onesta: **non esiste** una fonte pubblica del prompt. Chiunque affermi di
+averlo "estratto" sta inventando. Quello che segue è la specifica del
+comportamento osservato, scritta come prompt eseguibile.
+
+---
+
+## 2. La macchina attorno al prompt (perché il prompt è fatto così)
+
+Il prompt non è isolato: è l'ultimo pezzo di una pipeline. Ricostruirla spiega
+perché il reviewer scrive in quel modo (per esempio perché *non* controlla i
+metadati: lo fa già la CI).
+
+```
+PR aperta ──► pr_labels.yml ──► etichetta waiting-for-author + commento di benvenuto
+                                        │
+                     autore commenta /ai-review
+                                        ▼
+                    pr_flow.cjs ──► gate (una sola mod, file aggiunto/modificato)
+                                        │  + check "Test changed files" verde
+                                        ▼
+                         etichetta waiting-for-ai-review
+                                        ▼
+                   bot AI (Claude) ──► commento con marcatore <!-- ai-review sha=… -->
+                                        │
+                     autore commenta /ready-for-reviewer
+                                        ▼
+              gate: marcatore sha == HEAD, validazione verde, X verificato
+                                        ▼
+                              waiting-for-reviewer (umano)
+```
+
+Dettagli che cambiano il modo in cui si legge una review:
+
+* **Un solo file.** `getOutOfScopeReason()` rifiuta PR con più file, file non in
+  `mods/`, o stato `removed`. Una mod "vibecoded" spedita con README o asset
+  separati viene respinta **prima** della review.
+* **La CI precede la review.** Se `Test changed files` è rossa, il bot non
+  parte e risponde con gli errori del validatore citati verbatim. Quindi il
+  prompt non deve rifare i controlli deterministici: li *presuppone verdi*.
+* **Il marcatore `<!-- ai-review sha=… -->`** lega la review al commit: dopo
+  un push serve una nuova review. Il bot ricorda le review precedenti sullo
+  stesso PR (le 17 review contengono quasi tutte un "questo giro" con
+  verifica dei singoli punti chiusi).
+* **Limite di 3 review / 24 h** (osservato nel PR #7372): il prompt è pensato
+  per essere "thorough" (20–30 minuti) e convergere in 2–3 iterazioni.
+* **Le review arrivano anche da una coda** (`pr_queued_ai_review.yml`), quindi
+  il modello deve poter partire da solo, senza conversazione.
+
+---
+
+## 3. Anatomia dell'output (17/17 review)
+
+Firma esatta, nell'ordine:
+
+1. `<!-- ai-review sha=<40 hex> -->` — solo il bot lo scrive.
+2. `### Submission review`
+3. Due paragrafi fissi: il disclaimer "done by Claude … fully manual review …
+   no longer feasible" e il "Remember: The AI reviewer can be wrong …".
+4. `Please address the following issues. The items in the collapsed sections are
+   optional, so it's your call whether to address them.`
+5. `---`, poi il corpo:
+   * un paragrafo di sintesi (direzione del cambiamento, cosa resta aperto);
+   * **finding bloccanti numerati** `**N. <frase con (lines A–B)>**`, ciascuno
+     con: cosa fa il codice + snippet citato, perché è sbagliato, conseguenza
+     (crash/hang/utente), correzione concreta (spesso un blocco di codice);
+   * `<details><summary>Optional improvements</summary>` — "Minor polish —
+     none of this affects users, so it's your call."
+   * `<details><summary>Functionality notes</summary>` — "Non-critical
+     observations and ideas about the feature behavior itself."
+   * `<details><summary>Code overview</summary>` — **mappa del file**, con
+     `**Code regions**` (un bullet per intervallo di righe) e `**Side effects of
+     interest**` (un bullet per effetto esterno), con legenda 🟢 aggiunto /
+     🟡 aggiornato / ⚪ invariato rispetto alla versione pubblicata.
+6. `**Next steps:**` con `/ai-review` e `/ready-for-reviewer` (testo invariato),
+   link al wiki, e la riga sul disclaimer "Generated by AI. Model: …".
+
+Numeri misurati sui 17 commenti: 33 finding numerati, 14 sezioni "Optional",
+15 "Functionality notes", 17 "Code overview" (100 %), lunghezza 4,4–23,4 KB
+(mediana ~14 KB). Due review dicono esplicitamente `No blocking issues. This
+looks good to merge.` — quindi "niente da bloccare" è un esito ammesso, non un
+fallimento del reviewer.
+
+Conseguenza pratica: **la review è un documento, non un elenco**. Chi la
+ricostruisce e produce solo i bullet ha perso la parte più utile (la mappa del
+file e l'inventario degli effetti collaterali), che è anche la parte più facile
+da verificare a mano.
+
+---
+
+## 4. Il metodo del reviewer, ricostruito
+
+1. **Legge tutto il file al commit**, non il diff. Cita `(line 1415)`,
+   `(L20251–20333)`, `(lines 26527–26591)`: numerazione del commit recensito,
+   anche su mod da 30 000 righe.
+2. **Mappa prima, giudica dopo.** `Code regions` è il primo prodotto del
+   lavoro: senza mappa non può dire cosa un cambiamento tocca.
+3. **Inventaria gli effetti esterni**, raggruppati per tipo: file, registro
+   (lettura/scrittura), rete, IPC/COM fuori processo, creazione di processi,
+   input iniettato, impostazioni di sistema persistenti, processi altrui.
+   Aggiunge l'intervallo e la condizione ("solo con `showPing` attivo").
+4. **Segue una checklist per categorie**, sempre nello stesso ordine di
+   priorità: lifetime → init → thread/blocchi → hook → costo sui percorsi
+   caldi → effetti collaterali → impostazioni → UI/DPI/localizzazione → docs →
+   scope.
+5. **Verifica le affermazioni del PR contro il codice.** Esempi reali: *"the
+   stated rationale … doesn't apply to `InstallDriveFolderGetUIObjectHook`"*,
+   *"Correction to the last round: I said the block can never run …"*, *"the
+   change most likely doesn't fix the reported issue"*. Il reviewer controlla
+   se la correzione tocca la causa o solo il sintomo.
+6. **Ricontrolla i punti dei giri precedenti**, uno per uno, con esito
+   esplicito (risolto / parziale / ancora aperto / rinviato dall'autore).
+7. **Separa le decisioni**: ciò che l'autore deve correggere, ciò che decide il
+   maintainer, ciò che è opzionale. Non fonde mai i tre livelli.
+8. **Conosce la wiki e la cita**: Mod lifetime, Global objects and process
+   shutdown, Mods as tools, Overlap with existing mods. Un finding senza
+   riferimento alla regola è più debole.
+9. **Ammirato quando il codice è giusto**: dice "this checks out" e spiega cosa
+   ha verificato, invece di inventare un problema per riempire la review.
+10. **Dichiara il proprio errore**: "The AI is wrong" è una categoria prevista
+    dal processo, e il bot scrive quando si corregge.
+
+---
+
+## 5. La checklist dei difetti (le categorie che ricorrono)
+
+Conteggio sui 17 commenti (una categoria è contata se compare almeno una volta).
+È la lista da usare come "caccia al difetto" su una mod vibecoded.
+
+| # | Categoria | Frequenza | Cosa cerca davvero |
+| --- | --- | --- | --- |
+| 1 | **Lifetime / unload** | 9/17 | thread non joinati, `detach()`, codice che gira dopo `Wh_ModUninit`, `Wh_ModUninit` mai chiamato all'uscita del processo, distruttori di global sotto loader lock, `[[clang::no_destroy]]`, handle e riferimenti mai rilasciati |
+| 2 | **Lavoro in `Wh_ModInit`** | 4/17 (+1 nel PR dell'autore) | COM/`CoInitializeEx`, shell namespace (`SHParseDisplayName`, `CDrivesFolder`), dialoghi modali prima che l'host parta, `SetThreadErrorMode` |
+| 3 | **Thread, blocchi, deadlock** | 17/17 (come tema) | join con `INFINITE`, `SendMessage` bloccante, `AttachThreadInput`, timer del thread, "unload bloccato su un prompt UAC" |
+| 4 | **Correttezza degli hook** | ~10/17 | convenzione di chiamata dimenticata, originale mai chiamato, `HookSymbols` più volte per lo stesso modulo, subclass cross-thread, riuso di classi finestra dopo l'unload, `lpfnWndProc` che punta a codice scaricato |
+| 5 | **Costo sui percorsi caldi** | 16/17 | hook su `Reg*`/`CreateProcessW`/`GetProcAddress` attivi anche con la feature spenta, lock e allocazioni per chiamata, polling ogni secondo con l'opzione off, `nvidia-smi` lanciato ogni 5 s |
+| 6 | **Effetti persistenti** | 6/17 | scritture di registro, `SystemParametersInfo`, piano di alimentazione, endpoint audio: cosa li ripristina e quando |
+| 7 | **Rete** | 8/17 | host, payload, intervallo, default on/off, opt-out, paragrafo README (quasi sempre la stessa tabella) |
+| 8 | **UI / DPI / localizzazione** | 10/17 | pixel fissi senza `GetDpiForWindow`, re-layout su `WM_DPICHANGED`, stringhe in portoghese/italiano, logica basata su testi localizzati |
+| 9 | **Impostazioni** | ~7/17 | feature disattivata che lavora lo stesso, `Wh_ModSettingsChanged` che dovrebbe chiedere reload (`*bReload = TRUE`), `Wh_GetStringSetting` senza free, valori non clampati, dead code |
+| 10 | **Docs / submission** | 17/17 | README che rivela gli effetti collaterali, screenshot per mod visibili, snippet tool mod copiato verbatim, `@architecture` vietato sui tool mod, changelog senza numero di versione |
+| 11 | **Scope / overlap** | 4/17 | mod che duplica mod esistenti, bundle senza contributo originale, PR che fa due cose |
+| 12 | **Coerenza affermazioni/codice** | 4/17 | "il fix non tocca la causa", "la rationale non si applica a questa funzione", commento che descrive un comportamento falso |
+
+Il difetto tipico di una mod vibecoded cade quasi sempre in **1, 2, 4, 5, 8**:
+il codice compila, l'hook funziona, ma il ciclo di vita, il costo nascosto e il
+DPI non sono stati pensati. Sono anche i difetti che **non** si vedono
+compilando e che un test in Wine non rivela — e quindi quelli su cui vale la
+pena usare il prompt.
+
+---
+
+## 6. Il prompt ricostruito
+
+Il testo completo, parametrizzato, è generato da `awt/reviewprompt.py`
+(`PROMPT_TEMPLATE`). Qui la versione sintetica, da incollare insieme al
+pacchetto di evidenze:
+
+````text
+Sei il reviewer delle submission di ramensoftware/windhawk-mods.
+Ricevi UNA pull request che aggiunge o modifica esattamente un file
+mods/<mod-id>.wh.cpp. Leggi tutto il file al commit indicato, non solo il diff,
+e cita i numeri di riga di quel commit.
+
+INPUT: sorgente con numeri di riga; descrizione della PR (changelog per gli
+aggiornamenti, sezione "Mod authorship" per le nuove mod); id della mod e
+versione pubblicata che sostituirebbe; le review precedenti sullo stesso PR;
+la wiki (Mod lifetime, Global objects and process shutdown, Mods as tools,
+Injection targets, Overlap with existing mods).
+
+METODO
+1. Mappa il file: metadati, README, impostazioni, helper, hook, thread, entry
+   point. Riprodurrai la mappa come "Code regions".
+2. Elenca ogni effetto che esce dal processo della mod: file, registro
+   (lettura/scrittura), rete, IPC/COM, creazione di processi, input iniettato,
+   impostazioni di sistema, finestre di altri processi. Riprodurrai l'elenco
+   come "Side effects of interest", con righe e condizioni.
+3. Segui questa checklist nell'ordine, e riporta solo ciò che il codice mostra:
+   lifetime e unload; cosa gira dentro Wh_ModInit; thread, join, blocchi,
+   deadlock; correttezza degli hook; costo sui percorsi caldi; effetti
+   persistenti; impostazioni (ogni setting governa davvero il suo lavoro?);
+   UI/DPI/localizzazione; metadati/README/submission; scope e sovrapposizione
+   con mod esistenti.
+4. Separa: (a) ciò che l'autore DEVE correggere; (b) ciò che decide il
+   maintainer (persistenza, rete, elevazione, overlap); (c) opzionale.
+5. Verifica le affermazioni della PR contro il codice: se un fix non tocca la
+   causa, se una motivazione non si applica alla funzione accanto a cui è
+   scritta, dillo e spiega perché.
+6. Per ogni punto delle review precedenti dichiara risolto / parziale / aperto.
+
+REGOLE
+- Ogni finding cita righe e uno snippet. Niente "potrebbe essere un problema".
+- Se non c'è nulla di bloccante scrivi "No blocking issues. This looks good to
+  merge." e passa alle note.
+- Non proporre modifiche che servono solo a zittire il reviewer: dì quando il
+  reviewer può sbagliare.
+- Mai "verificato", "testato", "funziona" per ciò che non hai eseguito.
+- Escalation, non decisione: persistenza, rete, elevazione, overlap.
+- Rispetta le licenze: non copiare codice dal catalogo; segnala codice di terzi
+  senza licenza dichiarata.
+- Confronta con la versione pubblicata e marca 🟢 nuovo / 🟡 modificato /
+  ⚪ invariato.
+
+OUTPUT: riproduci esattamente la struttura osservata — marcatore sha,
+"### Submission review", disclaimer, "Please address…", sintesi, finding
+numerati con snippet e fix, <details> Optional improvements / Functionality
+notes / Code overview (Code regions + Side effects of interest), "Next steps:"
+con /ai-review e /ready-for-reviewer, riga "Generated by AI. Model: …".
+````
+
+Il pacchetto generato aggiunge: JSON con metadati, risultati di `awt check`,
+inventario `Wh_*`/`WindhawkUtils::*`, superfici shell con copertura, e i
+**sospetti con numero di riga** prodotti dallo scan (§8).
+
+---
+
+## 7. Adattamento per una mod scritta con il vibecoding
+
+Una mod generata da un agente ha un profilo di rischio diverso da una scritta a
+mano. Aggiungi al prompt, prima della checklist:
+
+* **"Il codice è stato scritto da un agente: non assumere che l'autore sappia
+  perché una riga è lì."** Chiedi la giustificazione di ogni hook e di ogni
+  thread, e tratta le API "plausibili ma inutili" (`GetProcAddress` mai usato,
+  flag di DPI dichiarato e mai applicato) come sospette.
+* **Cerca la firma della concatenazione di file**: marker `// >>> BEGIN
+  src/...`, `#include` ripetuti, helper duplicati, codice morto, guardie di
+  unit test finiti nel mod. Le review reali lo chiamano "leftovers from
+  concatenating files".
+* **Cerca l'affermazione non verificata**: commenti e README che descrivono un
+  comportamento che il codice non ha (un caso reale: un commento su
+  `ChangeWindowMessageFilterEx` che descrive il caso sbagliato).
+* **Chiedi la catena di verifica**: cosa è stato eseguito, su quale Windows,
+  con quale build, e cosa no. Una mod vibecoded tende a dichiarare molto e
+  provare poco; il reviewer pretende la lista del non verificato.
+* **Sospetta il "tutto in `Wh_ModInit`"**: è l'errore numero uno degli agenti:
+  tutto ciò che sembra un setup finisce lì, comprese cose che devono avvenire
+  dopo l'avvio dell'host.
+* **Sospetta il "tutto in un thread nuovo"**: creare un thread e fare
+  `detach()` risolve il blocco nel codice generato e crea il crash all'unload.
+
+---
+
+## 8. Lo strumento: `python3 -m awt.reviewprompt`
+
+```bash
+python3 -m awt.reviewprompt mod.wh.cpp --out review-packet.md --json scan.json
+python3 -m awt.reviewprompt mod.wh.cpp --profile update      # PR di aggiornamento
+python3 -m awt.reviewprompt tests/fixtures/review-vibecoded.wh.cpp
+```
+
+Output umano: i sospetti per severità, con riga. Output JSON: `mod`,
+`findings[]` (`id`, `category`, `severity`, `confidence`, `lines`,
+`occurrences`, `why`, `fix`, `sample`) e `evidence` (metadati, `awt check`,
+inventario API, superfici shell, analisi hook).
+
+Le 28 regole sono in `awt/reviewprompt.py::RULES`. Ogni regola dichiara la
+propria **confidenza**:
+
+* `observed` — la frase compare davvero nelle review (es. rete, registro,
+  `AttachThreadInput`, `SetTimer(nullptr, …)`, `HookSymbols` ripetuto);
+* `documented` — è una regola della wiki (es. global e shutdown, API legacy);
+* `inferred` — conseguenza plausibile, **non** vista verbatim.
+
+Esempio su un campione che riproduce i difetti osservati
+(`tests/fixtures/review-vibecoded.wh.cpp`):
+
+```
+---- 7 blocking candidate(s), 3 maintainer question(s), 6 optional
+ [blocking]   line 37  Non-trivial global whose destructor runs at process exit
+ [blocking]   line 46  Drawing/window geometry without DPI handling
+ [blocking]   line 92  COM / shell work inside Wh_ModInit
+ [blocking]   line 81,83 AttachThreadInput to a foreign thread
+ [blocking]   line 109  Threads created but no Wh_ModUninit to join them
+ [blocking]   line 109  Fire-and-forget thread
+ [blocking]   line 114  SetTimer(nullptr, ...) returns a new id
+ [maintainer] line 55,58 Network access
+ [maintainer] line 75,76,106 Hooks on registry enumeration / very hot APIs
+ [maintainer] line 101,105 Persistent registry write
+ [optional]   line 48,128 Hardcoded text and matching on localised strings
+ ...
+```
+
+**Limiti, da ripetere ogni volta che si mostra un risultato:**
+
+* è un linter a espressioni regolari su testo senza commenti: macro, `#if`,
+  template e codice concatenato possono nascondere o inventare un match;
+* un match è un **candidato**, non una prova di difetto; nessun match **non** è
+  un certificato di salute (gli esempi sani del repository non producono
+  finding solo perché sono piccoli e onesti);
+* non compila, non esegue, non inietta: `capabilities` resta com'è, e niente
+  qui promuove `verdict.level`;
+* non sostituisce `/ai-review` upstream né il reviewer umano, e non dice se la
+  PR sarà accettata (per quello: `python3 -m awt.prgate`).
+
+---
+
+## 9. Flusso di lavoro consigliato (mod vibecoded → PR)
+
+1. `python3 -m awt.reviewprompt mod.wh.cpp --out packet.md --json scan.json`
+2. Correggi i finding `blocking`, uno alla volta, ri-eseguendo lo scan: la riga
+   deve sparire perché il codice è cambiato, non perché l'hai mascherata con un
+   commento.
+3. Per ogni finding `maintainer` scrivi una riga di README con i fatti (host,
+   payload, intervallo, default, opt-out) o elimina la funzionalità.
+4. `python3 -m awt.prgate mod.wh.cpp --author LOGIN --pr-body pr-body.md` per i
+   controlli deterministici upstream, poi dai `packet.md` a un agente con il
+   compito "fai il reviewer" e confronta i suoi finding con `scan.json`.
+5. `python3 -m awt.cli check` e `python3 -m awt.cli run` restano ciò che sono:
+   euristiche e sandbox Wine. Il prompt non li sostituisce, li mette in
+   prospettiva.
+6. Solo dopo, `/ai-review` sulla PR reale. Il bot può sbagliare: il processo
+   della wiki prevede di **non** applicare un finding che non regge, e di dirlo.
+
+---
+
+## 10. Fonti
+
+* 17 commenti `/ai-review` del bot `windhawk-reviewer[bot]` in
+  `ramensoftware/windhawk-mods`, scaricati il 2026-12-12 (id 7646933044 …
+  7654910417); esempi citati: #5513 (questa organizzazione), #6168, #7372,
+  #8130, #8201, #8642, #8657.
+* `.github/pr_flow.cjs`, `.github/comment_commands.cjs`,
+  `.github/workflows/{pr_labels,pr_commands,pr_queued_ai_review,pr_validation}.yml`.
+* `.github/pr_validation.py` e `pull_request_template.md` (snapshot vendorizzato
+  in `third_party/windhawk-pr-validation/`, hash in `data/manifest.json`).
+* Wiki Windhawk: Mod submission review process, Mod lifetime, Global objects
+  and process shutdown, Mods as tools, Development tips, Overlap with existing
+  mods, Creating a new mod.
+* `docs/testing-roadmap.md` (prospettiva di questo bench) e
+  `docs/pr-readiness.md` (controlli deterministici).

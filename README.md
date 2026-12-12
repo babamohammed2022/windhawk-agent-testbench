@@ -179,6 +179,25 @@ human approval). `ready_for_ci` means *no local blockers*, **not** "accepted" an
 not "will be merged"; the verdict always carries `not_verifiable_here`.
 Snapshot provenance, limits and refresh procedure: [`docs/pr-readiness.md`](docs/pr-readiness.md).
 
+## Reviewer prompt, reconstructed — finding defects in AI-written mods
+
+The `/ai-review` bot does not publish its prompt. This bench reconstructs its
+*behaviour* from 17 published review comments and turns it into a prompt packet
+plus a heuristic defect scan with line numbers — the fastest way to find the
+mistakes an AI-written mod usually ships with (work inside `Wh_ModInit`, threads
+that outlive `Wh_ModUninit`, hooks on hot APIs installed regardless of settings,
+missing DPI handling, undisclosed registry/network side effects):
+
+```bash
+python3 -m awt.reviewprompt mod.wh.cpp --out review-packet.md --json scan.json
+python3 -m awt.reviewprompt tests/fixtures/review-vibecoded.wh.cpp   # what it reports
+```
+
+The packet is input for a model, not a verdict: every finding is a candidate with
+`severity` and `confidence` (`observed` in the real reviews, `documented` in the
+wiki, `inferred` otherwise), and a clean scan is not a clean bill of health.
+Reconstruction, evidence and limits: [`docs/mod-review-prompt.md`](docs/mod-review-prompt.md).
+
 **Roadmap (Italian): [reducing manual Windows testing](docs/testing-roadmap.md).**
 The highest-value next step is behavioural scenarios with assertions and clean vs
 mod comparisons, followed by calibration against real Windhawk on Windows client.

@@ -207,6 +207,29 @@ and human approval are always `unavailable`/`not_verifiable_here`. Quote that li
 guess. `docs/pr-readiness.md` has the snapshot provenance and refresh procedure; keep the
 snapshot hashes verified with `python3 tests/unit/run_unit.py prgate`.
 
+## 4h. Reviewing a mod before submitting (the reconstructed AI reviewer)
+When asked "what is wrong with this mod?" or "does this look like the AI reviewer
+would accept it?", do not improvise a review and do not claim to have upstream's
+prompt (it is not public).
+```bash
+python3 -m awt.reviewprompt mod.wh.cpp --out review-packet.md --json scan.json
+python3 -m awt.reviewprompt mod.wh.cpp --profile update      # update PR
+```
+Give `review-packet.md` to a model as the reviewer, then cross-check its findings
+against `scan.json`. Report `severity` (`blocking` / `maintainer` / `optional`) and
+`confidence` (`observed` = seen verbatim in the 17 published reviews,
+`documented` = a wiki rule, `inferred` = plausible, not observed) literally.
+* A scan match is a **candidate**, not a defect. A clean scan is **not** a clean
+  bill of health: say that. The scan is regex over comment-stripped text.
+* Never turn a finding into "verified", "tested" or "works". The scan compiles
+  nothing, runs nothing and never changes `verdict.level`.
+* `maintainer` findings (persistent registry/system changes, network, elevation,
+  overlap with an existing mod) are decisions: present facts and options, do not
+  decide for the author.
+* When a finding does not hold up, say so; the upstream process explicitly allows
+  rejecting an AI finding with a reason.
+Background, evidence and the checklist: `docs/mod-review-prompt.md`.
+
 ## 4g. Simulated desktop lab
 For window/menu/flyout experiments use the additive lab, never the Wine verdict alone:
 ```bash
