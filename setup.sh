@@ -14,9 +14,23 @@ fail() { printf '[setup] ERROR: %s\n' "$*" >&2; exit "${2:-40}"; }
 # ---------------------------------------------------------------- components
 HAVE_APT=0
 if command -v apt-get >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1; then HAVE_APT=1; fi
+APT_UPDATED=0
+
+# GitHub's ubuntu-latest image does not refresh the package lists before this
+# script runs. Installing from a stale or absent index fails with exit 41 for a
+# reason that has nothing to do with Wine, so refresh once, and only when an
+# install is actually needed.
+apt_update_once() {
+    [ "$HAVE_APT" = 1 ] || return 1
+    [ "$APT_UPDATED" = 1 ] && return 0
+    APT_UPDATED=1
+    log "apt-get update (package lists may be stale on a CI image) ..."
+    sudo apt-get update -qq >/dev/null 2>&1 || log "WARN: apt-get update failed; trying the install anyway"
+}
 
 apt_install() {  # apt_install <packages...>
     [ "$HAVE_APT" = 1 ] || return 1
+    apt_update_once
     sudo apt-get install -y --no-install-recommends "$@" >/dev/null 2>&1
 }
 
@@ -25,7 +39,11 @@ if command -v wine64 >/dev/null 2>&1 || command -v wine >/dev/null 2>&1 || [ -x 
     log "wine: already present ($([ -x /usr/lib/wine/wine64 ] && echo /usr/lib/wine/wine64 || command -v wine64 wine))"
 else
     log "wine: installing via apt-get ..."
-    apt_install wine64 || fail "cannot install wine64; attach a Wine build (e.g. Kron4ek/Wine-Builds) to $SB/wine.tar.xz" 41
+    if ! apt_install wine64; then
+        # Ubuntu 24.04+ no longer ships a `wine64` package (the `wine` package is
+        # 64-bit only there), so try it before falling back to a manual tarball.
+        apt_install wine || fail "cannot install wine64 or wine; attach a Wine build (e.g. Kron4ek/Wine-Builds) to $SB/wine.tar.xz (the path is documented, the automatic unpack is not implemented)" 41
+    fi
 fi
 WINE_BIN="$(command -v wine64 || command -v wine || echo /usr/lib/wine/wine64)"
 
@@ -45,7 +63,7 @@ if command -v x86_64-w64-mingw32-g++ >/dev/null 2>&1 || command -v x86_64-w64-mi
     log "mingw: already present"
 else
     log "mingw: installing g++-mingw-w64-x86-64 via apt-get ..."
-    apt_install g++-mingw-w64-x86-64 || fail "cannot install mingw; attach llvm-mingw tarball to $SB/llvm-mingw.tar.xz" 42
+    apt_install g++-mingw-w64-x86-64 || fail "cannot install mingw; attach an llvm-mingw tarball to $SB/llvm-mingw.tar.xz (the path is documented, the automatic unpack is not implemented)" 42
 fi
 
 # Xvfb + screenshot helpers (optional but recommended).
