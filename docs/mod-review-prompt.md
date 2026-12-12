@@ -542,6 +542,31 @@ Il file `README-lab.txt` che scrive accanto ripete che lo scenario **non è un
 test comportamentale**: le asserzioni verificano l'esistenza di una classe
 finestra, non una posizione, un colore, un leak o un blocco.
 
+### Un comando solo: `run`
+
+```bash
+python3 -m awt.labprep run mod.wh.cpp --yes     # ~10 minuti, scrive sul repo del lab
+```
+
+`run` fa il giro intero: crea un branch `test/<mod-id>-<timestamp>` dal `main` del
+lab, ci mette `mods/active_mod.wh.cpp` e `mods/scenario.json`, lancia
+`test-windhawk-mod.yml` su `windows-2025`, aspetta (poll di 20 s, timeout 900 s,
+`--timeout`/`--poll`/`--no-wait`), scarica `latest/report.md` da `ci-results` e
+stampa lo stesso blocco di `review`.
+
+Tre dettagli che sono costati un test ciascuno:
+
+* **serve `--yes`**: scrive su un repository esterno e consuma CI. Senza, esce con
+  codice 2 e lo dice;
+* **`--push auto`** prova `git push` e, se viene rifiutato, passa alla Contents API
+  (branch da `main` + PUT dei due file). Le due strade non sono equivalenti per i
+  permessi: un token di GitHub App può scrivere via API ed essere rifiutato dal
+  push. Con `--push git|api` si forza una delle due;
+* **un 403 non è un bug del comando**: l'errore dice le due vie d'uscita (dare al
+  token accesso in scrittura al repo del lab, oppure caricare i due file a mano e
+  leggere il report con `review`). In questo ambiente il token crea PR su questo
+  repository e *non* scrive sul lab: verificato, non supposto.
+
 `review` legge il `report.md` pubblicato (più `diagnostics.json`, `mod-log.txt`,
 `engine-logs.txt`, `input-hooks.json` e i PNG, se ci sono) e produce un blocco
 da mettere **sopra** la review statica, con verdetto, ambiente, asserzioni,

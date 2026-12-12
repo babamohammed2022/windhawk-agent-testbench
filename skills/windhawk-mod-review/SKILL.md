@@ -99,9 +99,13 @@ and this repository (no Wine, no network, no Windows).
    `windhawk-ai-lab` workflow), prepare it instead of guessing:
 
    ```bash
-   python3 -m awt.labprep plan mod.wh.cpp --out lab/         # scenario + mod + notes
+   python3 -m awt.labprep run mod.wh.cpp --yes               # push + dispatch + wait + read
+   python3 -m awt.labprep plan mod.wh.cpp --out lab/         # or prepare the files by hand
    python3 -m awt.labprep review report.md --mod mod.wh.cpp  # read the published report
    ```
+
+   `run` writes to a repository outside this checkout and spends CI minutes:
+   use it only when the user asked for a run.
 
    `plan` runs nothing. A lab PASS is evidence about the assertions the scenario
    made, not about the mod: it is Windows Server, the assertions check that

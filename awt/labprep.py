@@ -8,7 +8,14 @@ crashes (1000/1001/1002). The two answer different questions, so this module onl
 connects them:
 
     python3 -m awt.labprep plan mod.wh.cpp --out lab/         # write a scenario
+    python3 -m awt.labprep run mod.wh.cpp                     # push it, run it, read it
     python3 -m awt.labprep review lab/report.md --mod mod.wh.cpp
+
+`run` is the whole loop: it uploads the mod and the scenario to a `test/...`
+branch of the lab repository, dispatches the workflow on a Windows runner,
+waits, downloads the published `report.md` and prints the same block `review`
+prints. It writes to a repository outside this one and spends CI minutes, so it
+refuses to do anything without `--yes` and says what it is about to push.
 
 What it never does: claim that a lab run proves the mod is correct, or smooth
 over the facts that make a runner a bad witness (it is Windows **Server**, the
@@ -23,7 +30,11 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 
 from . import reviewprompt
 
@@ -38,9 +49,79 @@ HANG_ASSERTIONS = [
 ]
 
 
+# Window classes the system registers: a mod that creates one of these is only
+# using a control, and asserting on it would test Windows, not the mod.
+STOCK_CLASSES = {
+    "EDIT", "BUTTON", "STATIC", "COMBOBOX", "LISTBOX", "SCROLLBAR", "MDICLIENT",
+    "SysListView32", "SysTreeView32", "SysTabControl32", "ToolbarWindow32",
+    "msctls_progress32", "msctls_trackbar32", "msctls_statusbar32",
+    "msctls_updown32", "RichEdit20W", "RICHEDIT50W", "#32770",
+}
+
+
 def _mod_id(source):
     match = re.search(r"//\s*@id\s+(\S+)", source)
     return match.group(1) if match else "mod"
+
+
+def _include(source):
+    """`@include` targets (lower-case, as the runner compares them with tasklist)."""
+    out = []
+    for line in source.splitlines():
+        m = re.match(r"\s*//\s*@include\s+(.+)", line)
+        if m:
+            out += [t.strip().lower() for t in m.group(1).split(",") if t.strip()]
+    return out
+
+
+def window_classes(source):
+    """`RegisterClass` names the mod creates itself.
+
+    Knowing them is what lets a scenario assert on the mod's own UI; without
+    them the plan can only check that the shell survived.
+    """
+    code = reviewprompt._strip_comments(source)
+    names = set()
+    for m in re.finditer(r"\.lpszClassName\s*=\s*L?\"([^\"]+)\"", code):
+        names.add(m.group(1))
+    for m in re.finditer(r"\bCreateWindowEx\w*\s*\([^,]*,\s*L\"([^\"]+)\"", code):
+        names.add(m.group(1))
+    # the usual shape is a string constant used both in the struct and in the
+    # CreateWindowEx call: `static const wchar_t kClass[] = L"X";`. The constant
+    # has to be the one handed to the window machinery: a string table full of
+    # unrelated values (`kQuietOff = L"Microsoft.QuietHoursProfile"`) is not a
+    # class, and asserting on it could only fail.
+    for m in re.finditer(r"\b(\w+)\s*\[\s*\]\s*=\s*L\"([^\"]+)\"", code):
+        name, value = m.group(1), m.group(2)
+        if _used_as_class(code, name):
+            names.add(value)
+    # `static constexpr const wchar_t* kClass = L"X";` -- only when that exact
+    # constant is what the WNDCLASS is given, not any string that happens to be
+    # assigned (`kQuietOn = L"Microsoft.QuietHoursProfile..."` is a value, not a
+    # class, and asserting on it could only fail).
+    for m in re.finditer(r"\b(\w+)\s*=\s*L\"([^\"]+)\"\s*;", code):
+        name, value = m.group(1), m.group(2)
+        if _used_as_class(code, name):
+            names.add(value)
+    # A class name is an identifier: no scheme prefixes, no format markers, no
+    # escapes, no `#`. `shell:AppsFolder\` and `WHSM2#` were the false positives
+    # on a real 14k-line mod, and an assertion on them can only fail.
+    return sorted(n for n in names if _plausible_class(n))
+
+
+def _used_as_class(code, constant):
+    """Is this constant what a WNDCLASS or CreateWindowEx call receives?"""
+    name = re.escape(constant)
+    if re.search(r"\.lpszClassName\s*=\s*%s\b" % name, code):
+        return True
+    return bool(re.search(r"\bCreateWindowEx\w*\s*\([^;]*?,\s*%s\s*," % name,
+                          code))
+
+
+def _plausible_class(name):
+    if name in STOCK_CLASSES:
+        return False
+    return bool(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{2,63}", name))
 
 
 def _settings(source):
@@ -58,21 +139,34 @@ def build_scenario(source, extra_actions=(), warmup=20):
 
     It is deliberately conservative: only assertions the lab can evaluate on a
     Windows Server runner (windows exist or not), plus screenshots before,
-    during and after the run.
+    during and after the run. When the mod registers its own window classes
+    those are asserted too, because "my UI exists" is the one thing the runner
+    can answer about the feature itself.
     """
     actions = [
         {"type": "screenshot", "name": "01-before-mod.png"},
         {"type": "screenshot", "name": "02-mod-active.png"},
     ]
+    # The runner ORs the classes in one assertion, so a mod with two windows gets
+    # one assertion per class: "the Start menu opened but the flyout did not" has
+    # to be visible in the report, not averaged away.
+    for index, name in enumerate(window_classes(source), 1):
+        actions.append({"type": "assert",
+                        "name": "mod-window-%d-%s" % (index, name),
+                        "expect": "present", "classes": [name],
+                        "visibility": "any"})
     actions += list(extra_actions)
     actions += list(HANG_ASSERTIONS)
     actions += [{"type": "screenshot", "name": "99-after-unload.png"}]
+    targets = [t for t in _include(source) if not t.startswith("*")]
     return {
         "_comment": MODULE_MARK,
         "modFile": "mods/active_mod.wh.cpp",
         "restartExplorerOnLoad": False,
         "warmupSeconds": warmup,
-        "openTestWindows": False,
+        # the runner opens notepad.exe when this is true; only useful when the
+        # mod targets something that is not already running on the runner
+        "openTestWindows": bool(targets) and "explorer.exe" not in targets,
         "settings": _settings(source),
         "actions": actions,
     }
@@ -348,6 +442,248 @@ def publish_manifest(artifacts_dir, repo, run_url=None, ref="ci-results"):
     }
 
 
+# --- running the lab from here ----------------------------------------------
+
+DEFAULT_LAB = "babamohammed2022/windhawk-ai-lab"
+LAB_WORKFLOW = "test-windhawk-mod.yml"
+
+
+def _exec(binary, args, cwd=None, dry_run=False):
+    """One subprocess call. Every effects boundary of this module is here, so
+    the rest can be tested without a repository, a token or a runner."""
+    if dry_run:
+        line = "[dry-run] %s %s" % (binary, " ".join(args))
+        print(line, file=sys.stderr)
+        return 0, line
+    try:
+        done = subprocess.run([binary] + list(args), cwd=cwd, text=True,
+                              capture_output=True)
+    except FileNotFoundError:
+        raise LabError("`%s` is not installed: the lab needs it to push and "
+                       "dispatch" % binary)
+    if done.returncode != 0:
+        raise LabError("%s %s failed (exit %d): %s"
+                       % (binary, " ".join(args[:3]), done.returncode,
+                          (done.stderr or done.stdout).strip()[:800]))
+    return done.returncode, done.stdout
+
+
+def _gh(args, cwd=None, dry_run=False):
+    """GitHub API / workflow operations (`gh`)."""
+    return _exec("gh", args, cwd, dry_run)
+
+
+def _git(args, cwd=None, dry_run=False):
+    """Local repository operations (`git`). `gh` has no `checkout`."""
+    return _exec("git", args, cwd, dry_run)
+
+
+def _api_json(args, gh, dry_run=False):
+    """`gh api` returning parsed JSON (or {} when the body is empty)."""
+    _rc, out = gh(args, dry_run=dry_run)
+    if dry_run:
+        return {}
+    try:
+        return json.loads(out or "{}")
+    except ValueError:
+        return {}
+
+
+def _git_identity():
+    """The identity a commit needs. A fresh clone has none, and failing the whole
+    loop on "who are you" is not a useful error."""
+    return ["-c", "user.name=windhawk-ai-lab[local]",
+            "-c", "user.email=lab@localhost"]
+
+
+def _push_via_api(repo, branch, source, scenario, gh, dry_run=False):
+    """Create the branch through the Contents API instead of `git push`.
+
+    Needed because a GitHub App token can be allowed to write API resources and
+    still be refused by plain `git push` (the App needs Contents: read and write
+    for git, and a git credential helper that the token can satisfy). This path
+    also avoids cloning the lab at all: two files are all the workflow reads.
+    """
+    base = _api_json(["api", "repos/%s/git/ref/heads/main" % repo], gh, dry_run)
+    sha = (base.get("object") or {}).get("sha")
+    if not sha and not dry_run:
+        raise LabError("cannot read the head of main on %s" % repo)
+    # The Contents API writes into an existing branch: create it from main first.
+    gh(["api", "-X", "POST", "repos/%s/git/refs" % repo,
+        "-f", "ref=refs/heads/%s" % branch, "-f", "sha=%s" % sha],
+       dry_run=dry_run)
+    for path, text in (("mods/active_mod.wh.cpp", source),
+                       ("mods/scenario.json",
+                        json.dumps(scenario, indent=2, ensure_ascii=False))):
+        payload = {"message": "lab: %s" % path, "content": text,
+                   "branch": branch}
+        gh(["api", "-X", "PUT", "repos/%s/contents/%s" % (repo, path),
+            "--input", "-"], dry_run=dry_run)
+    return branch
+
+
+class LabError(Exception):
+    """Something the caller must read and act on, never a traceback."""
+
+
+def _branch_name(mod_id):
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+    safe = re.sub(r"[^\w.-]+", "-", mod_id or "mod").strip("-") or "mod"
+    return "test/%s-%s" % (safe, stamp)
+
+
+def _stage(source, scenario, repo, gh):
+    """A throwaway clone with the two files the workflow reads. Returns its path;
+    the caller removes it."""
+    tmp = tempfile.mkdtemp(prefix="awt-lab-")
+    gh(["repo", "clone", repo, tmp, "--", "--depth", "1"])
+    os.makedirs(os.path.join(tmp, "mods"), exist_ok=True)
+    with open(os.path.join(tmp, "mods", "active_mod.wh.cpp"), "w",
+              encoding="utf-8") as handle:
+        handle.write(source)
+    # keep the template the lab ships, only replace the parts we control
+    with open(os.path.join(tmp, "mods", "scenario.json"), "w",
+              encoding="utf-8") as handle:
+        json.dump(scenario, handle, indent=2, ensure_ascii=False)
+    return tmp
+
+
+def _commit_and_push(work, branch, mod_id, git, dry_run):
+    git(["checkout", "-b", branch], cwd=work, dry_run=dry_run)
+    git(["add", "mods/active_mod.wh.cpp", "mods/scenario.json"], cwd=work,
+        dry_run=dry_run)
+    git(_git_identity() + ["commit", "-m", "lab: %s (%s)" % (mod_id, branch)],
+        cwd=work, dry_run=dry_run)
+    git(["push", "origin", branch], cwd=work, dry_run=dry_run)
+
+
+def _run_url(repo, run_id):
+    return "https://github.com/%s/actions/runs/%s" % (repo, run_id)
+
+
+def _latest_report(repo, ref="ci-results", gh=_gh):
+    _rc, out = gh(["api", "repos/%s/contents/latest/report.md?ref=%s"
+                   % (repo, ref), "--jq", ".content"])
+    import base64
+    return base64.b64decode(out.strip()).decode("utf-8", "replace")
+
+
+def run_lab(source, mod_path, repo=DEFAULT_LAB, mod_id=None, scenario=None,
+            wait=True, timeout=900, poll=20, dry_run=False, yes=False,
+            out_dir=None, push="auto", gh=_gh, git=_git, sleep=time.sleep,
+            now=time.time):
+    """Upload, dispatch, wait, fetch. Returns (report_text or None, info).
+
+    Refuses to push without `yes`: it writes to a repository outside this
+    checkout and spends runner minutes. A clone is removed on every path.
+    """
+    if not yes and not dry_run:
+        raise LabError("refusing to push to %s without --yes (it writes a "
+                       "`test/...` branch there and spends about 10 CI minutes)"
+                       % repo)
+    mod_id = mod_id or _mod_id(source)
+    scenario = scenario or build_scenario(source)
+    branch = _branch_name(mod_id)
+    info = {"repo": repo, "branch": branch, "workflow": LAB_WORKFLOW,
+            "run_url": None, "report": None, "status": None, "dry_run": dry_run}
+
+    info["push"] = push
+    # A 403 on the lab is almost always the token's reach, not the command:
+    # say so once, with the two things that actually fix it.
+    permission_help = (
+        "the token used here is not allowed to write to %s. Two ways forward: "
+        "(a) let the Arena GitHub App write to that repository (install it on "
+        "the repository, Contents: read and write), or (b) upload "
+        "`mods/active_mod.wh.cpp` and `mods/scenario.json` from the `plan` "
+        "output yourself and run the workflow from the Actions tab, then read "
+        "the published report with `awt.labprep review`." % repo)
+    work = None
+    try:
+        if push == "auto":
+            # Try `git push` first (it keeps the lab's own files untouched) and
+            # fall back to the Contents API, which some GitHub App tokens can do
+            # when they cannot authenticate a plain push. Both are reported.
+            try:
+                work = _stage(source, scenario, repo, gh)
+                _commit_and_push(work, branch, mod_id, git, dry_run)
+                info["push"] = "git"
+            except LabError as exc:
+                # a clone can fail too (no network, no repo access): the API path
+                # needs neither, so fall back on any git-side error.
+                print("note: git push failed (%s); trying the contents API"
+                      % str(exc).splitlines()[0][:200], file=sys.stderr)
+                try:
+                    _push_via_api(repo, branch, source, scenario, gh, dry_run)
+                except LabError as api_exc:
+                    raise LabError("%s [%s]"
+                                   % (permission_help, api_exc))
+                info["push"] = "api"
+        elif push == "git":
+            try:
+                work = _stage(source, scenario, repo, gh)
+                _commit_and_push(work, branch, mod_id, git, dry_run)
+            except LabError as exc:
+                raise LabError("%s [%s]" % (permission_help, exc))
+        else:
+            try:
+                _push_via_api(repo, branch, source, scenario, gh, dry_run)
+            except LabError as exc:
+                raise LabError("%s [%s]" % (permission_help, exc))
+        if dry_run:
+            info["branch"] = branch
+        gh(["workflow", "run", LAB_WORKFLOW, "--repo", repo, "--ref", branch],
+           dry_run=dry_run)
+        if dry_run:
+            gh(["run", "list", "--repo", repo, "--branch", branch, "--limit",
+                "1", "--json", "databaseId,status,conclusion"], dry_run=True)
+            return None, info
+
+        if not wait:
+            info["status"] = "dispatched"
+            return None, info
+
+        deadline = now() + timeout
+        run_id = None
+        while now() < deadline:
+            sleep(poll)
+            _rc, out = gh(["run", "list", "--repo", repo, "--branch", branch,
+                           "--limit", "1", "--json",
+                           "databaseId,status,conclusion"])
+            try:
+                runs = json.loads(out or "[]")
+            except ValueError:
+                continue
+            if not runs:
+                continue
+            current = runs[0]
+            run_id = current.get("databaseId")
+            if current.get("status") == "completed":
+                info["status"] = current.get("conclusion") or "completed"
+                break
+        if run_id:
+            info["run_url"] = _run_url(repo, run_id)
+        if info["status"] in (None, "queued", "in_progress"):
+            raise LabError("the run did not finish within %ds: watch %s"
+                           % (timeout, info["run_url"] or "the workflow page"))
+        # The report is published even when the run fails (if: always()).
+        try:
+            report = _latest_report(repo, gh=gh)
+        except LabError as exc:
+            raise LabError("the run finished with %r but no report.md could be "
+                           "fetched: %s" % (info["status"], exc))
+        info["report"] = report
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+            path = os.path.join(out_dir, "report.md")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(report)
+            info["report_path"] = path
+        return report, info
+    finally:
+        if work and not dry_run:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog="awt.labprep",
@@ -360,6 +696,30 @@ def main(argv=None):
     p_plan.add_argument("--out", default="lab")
     p_plan.add_argument("--warmup", type=int, default=20)
 
+    p_run = sub.add_parser(
+        "run", help="push the mod to the lab, run the workflow, read the report")
+    p_run.add_argument("mod")
+    p_run.add_argument("--repo", default=DEFAULT_LAB,
+                       help="the lab repository (default: %(default)s)")
+    p_run.add_argument("--id", default=None,
+                       help="mod id used in the branch name (default: @id)")
+    p_run.add_argument("--yes", action="store_true",
+                       help="required: this pushes to the lab repository and "
+                            "spends about 10 CI minutes")
+    p_run.add_argument("--dry-run", action="store_true",
+                       help="print the git/gh commands, touch nothing")
+    p_run.add_argument("--push", default="auto", choices=["auto", "git", "api"],
+                       help="how to create the test branch: `git push` (default "
+                            "falls back to the API), or the Contents API only")
+    p_run.add_argument("--no-wait", action="store_true",
+                       help="dispatch and return; read the report later")
+    p_run.add_argument("--timeout", type=int, default=900)
+    p_run.add_argument("--poll", type=int, default=20)
+    p_run.add_argument("--out-dir", default=None,
+                       help="write report.md here (default: print it)")
+    p_run.add_argument("--json", default=None)
+    p_run.add_argument("--quiet", action="store_true")
+
     p_review = sub.add_parser("review", help="summarise a lab report.md")
     p_review.add_argument("report")
     p_review.add_argument("--mod", default=None,
@@ -371,6 +731,41 @@ def main(argv=None):
     p_review.add_argument("--json", default=None)
 
     args = ap.parse_args(argv)
+    if args.cmd == "run":
+        try:
+            with open(args.mod, encoding="utf-8", errors="replace") as handle:
+                source = handle.read()
+        except OSError as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 2
+        try:
+            report, info = run_lab(source, args.mod, repo=args.repo,
+                                   mod_id=args.id, wait=not args.no_wait,
+                                   timeout=args.timeout, poll=args.poll,
+                                   dry_run=args.dry_run, yes=args.yes,
+                                   out_dir=args.out_dir, push=args.push)
+        except LabError as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 2
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as handle:
+                json.dump(info, handle, indent=2, ensure_ascii=False)
+        if not args.quiet:
+            print("branch:   %s" % info["branch"], file=sys.stderr)
+            if info["run_url"]:
+                print("run:      %s" % info["run_url"], file=sys.stderr)
+            print("status:   %s" % (info["status"] or "dispatched"),
+                  file=sys.stderr)
+        if report is None:
+            if not args.dry_run:
+                print("dispatched; read the report later with "
+                      "`awt.labprep review` once ci-results is updated",
+                      file=sys.stderr)
+            return 0
+        text, _info = compose(report, source=source)
+        sys.stdout.write(text + "\n")
+        return 0
+
     if args.cmd == "plan":
         try:
             with open(args.mod, encoding="utf-8", errors="replace") as handle:

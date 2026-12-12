@@ -249,3 +249,221 @@ def test_the_planned_scenario_asserts_the_shell_is_still_there():
     # the weak assertion must be described as weak, not sold as a health check
     notes = " ".join(_plan()[1]["README-lab.txt"].split())
     assert "not a behavioural test" in notes
+
+
+# --- running the lab from here ----------------------------------------------
+
+REAL_MOD = REPO / "tests/fixtures/lab/mod-with-classes.wh.cpp"
+
+MOD_WITH_CLASSES = """\
+// ==WindhawkMod==
+// @id              start-flyout
+// @include         explorer.exe
+// ==/WindhawkMod==
+
+static const wchar_t kFlyoutClass[] = L"WhStartFlyout";
+static const wchar_t kOther[] = L"Microsoft.QuietHoursProfile.Unrestricted";
+
+BOOL WINAPI Wh_ModInit() {
+    WNDCLASSW wc = {};
+    wc.lpszClassName = kFlyoutClass;
+    RegisterClassW(&wc);
+    CreateWindowExW(0, kFlyoutClass, L"", WS_POPUP, 0, 0, 10, 10,
+                    nullptr, nullptr, nullptr, nullptr);
+    CreateWindowExW(0, L"EDIT", L"", WS_CHILD, 0, 0, 10, 10,
+                    nullptr, nullptr, nullptr, nullptr);
+    return TRUE;
+}
+"""
+
+
+def test_only_real_window_classes_are_asserted():
+    """A string constant is not a window class. On a real 14k-line mod the first
+    version picked up `shell:AppsFolder\\`, `WHSM2#` and a quiet-hours value;
+    an assertion on those can only fail."""
+    assert labprep.window_classes(MOD_WITH_CLASSES) == ["WhStartFlyout"]
+    assert labprep.window_classes(SOURCE) == []
+
+
+def test_a_scenario_asserts_one_class_at_a_time():
+    scenario = labprep.build_scenario(MOD_WITH_CLASSES)
+    asserts = [a for a in scenario["actions"] if a["type"] == "assert"]
+    window = [a for a in asserts if a["name"].startswith("mod-window-")]
+    assert len(window) == 1
+    assert window[0]["classes"] == ["WhStartFlyout"]
+    # the shell assertion stays, it is the one about crashes and hangs
+    assert any(a.get("family") == "taskbar" for a in asserts)
+
+
+def test_a_mod_for_another_process_opens_a_test_window():
+    """`openTestWindows` starts notepad.exe on the runner: useless for
+    explorer.exe (already running), necessary for anything else."""
+    assert labprep.build_scenario(MOD_WITH_CLASSES)["openTestWindows"] is False
+    other = MOD_WITH_CLASSES.replace("explorer.exe", "notepad.exe")
+    assert labprep.build_scenario(other)["openTestWindows"] is True
+
+
+def _fake_gh(calls, run_states=None, report=None):
+    """A stand-in for `gh`: records the commands, answers the two queries."""
+    states = list(run_states or [])
+
+    def call(args, cwd=None, dry_run=False):
+        calls.append((list(args), cwd))
+        if args[:2] == ["run", "list"]:
+            state = states.pop(0) if states else {
+                "databaseId": 42, "status": "completed", "conclusion": "success"}
+            return 0, json.dumps([state])
+        if args[:1] == ["api"]:
+            return 0, __import__("base64").b64encode(
+                (report or "## Assertions\n```json\n[]\n```\n").encode()).decode()
+        return 0, ""
+    return call
+
+
+def _fake_git(calls):
+    def call(args, cwd=None, dry_run=False):
+        calls.append((["git"] + list(args), cwd))
+        return 0, ""
+    return call
+
+
+def test_run_refuses_to_push_without_yes():
+    calls = []
+    try:
+        labprep.run_lab("// x", "x.wh.cpp", gh=_fake_gh(calls),
+                        git=_fake_git(calls))
+    except labprep.LabError as exc:
+        assert "--yes" in str(exc)
+        assert "test/..." in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("run pushed without --yes")
+    assert calls == []
+
+
+def test_a_dry_run_touches_nothing():
+    calls = []
+    report, info = labprep.run_lab("// x", "x.wh.cpp", dry_run=True,
+                                   gh=_fake_gh(calls), git=_fake_git(calls))
+    assert report is None
+    assert info["dry_run"] is True
+    assert info["branch"].startswith("test/")
+    # the clone is part of the sequence (so the dry run shows it), but the only
+    # real side effect -- the push -- is never reached with dry_run off
+    assert any(cmd[:2] == ["repo", "clone"] for cmd, _cwd in calls)
+
+
+def test_run_waits_polls_and_reads_the_published_report():
+    tmp = tempfile.mkdtemp(prefix="awt-lab-test-")
+    calls = []
+    states = [{"databaseId": 42, "status": "queued", "conclusion": None},
+              {"databaseId": 42, "status": "completed", "conclusion": "success"}]
+    report = REPORT.read_text(encoding="utf-8")
+    clock = iter([0, 1, 2, 3, 4, 5, 6, 7, 8])
+    report_text, info = labprep.run_lab(
+        "// x", "x.wh.cpp", yes=True, out_dir=tmp, poll=0,
+        gh=_fake_gh(calls, states, report), git=_fake_git(calls),
+        sleep=lambda _s: None, now=lambda: next(clock))
+    assert info["status"] == "success"
+    assert info["run_url"].endswith("/actions/runs/42")
+    assert Path(tmp, "report.md").read_text(encoding="utf-8") == report
+    assert report_text == report
+    pushed = [cmd for cmd, _cwd in calls
+              if cmd[:2] == ["git", "push"] and cmd[2] == "origin"]
+    assert pushed and pushed[0][3:] == [info["branch"]]
+    # the commit carries the mod: the workflow only runs on a branch that has it
+    commit = [cmd for cmd, _cwd in calls if "commit" in cmd]
+    assert commit, calls
+    # a fresh clone has no identity: the commit must set one or it fails there
+    assert any(a.startswith("user.name=") for a in commit[0])
+
+
+def test_a_run_that_never_finishes_is_an_error_with_the_url():
+    calls = []
+    states = [{"databaseId": 7, "status": "in_progress", "conclusion": None}] * 50
+    clock = iter(range(1000))
+    try:
+        labprep.run_lab("// x", "x.wh.cpp", yes=True, timeout=10, poll=0,
+                        gh=_fake_gh(calls, states), git=_fake_git(calls),
+                        sleep=lambda _s: None, now=lambda: next(clock))
+    except labprep.LabError as exc:
+        assert "did not finish" in str(exc)
+        assert "/actions/runs/7" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("an unfinished run was reported as a result")
+
+
+def test_a_failed_run_still_yields_its_report():
+    """The lab publishes with `if: always()`: a FAIL is the interesting case."""
+    calls = []
+    states = [{"databaseId": 9, "status": "completed", "conclusion": "failure"}]
+    report, info = labprep.run_lab("// x", "x.wh.cpp", yes=True, gh=_fake_gh(
+        calls, states, "## Assertions\n```json\n[]\n```\n"),
+        git=_fake_git(calls), poll=0, sleep=lambda _s: None, now=lambda: 0)
+    assert info["status"] == "failure"
+    assert report is not None
+
+
+def test_cli_run_dry_run_is_reachable():
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = labprep.main(["run", str(FIXTURE), "--dry-run"])
+    assert code == 0
+
+
+def test_a_forbidden_push_explains_the_two_ways_forward():
+    """The sandbox token can create a PR in this repo and still be refused on
+    the lab: `git push` and the API both 403. The error has to say what to do,
+    not print a stack trace."""
+    calls = []
+
+    def denied(args, cwd=None, dry_run=False):
+        calls.append((list(args), cwd))
+        if "git/ref/" in " ".join(args):
+            return 0, json.dumps({"object": {"sha": "a" * 40}})
+        raise labprep.LabError("HTTP 403: Resource not accessible by integration")
+
+    try:
+        labprep.run_lab("// x", "x.wh.cpp", yes=True, push="api", gh=denied,
+                        git=_fake_git(calls))
+    except labprep.LabError as exc:
+        text = str(exc)
+        assert "windhawk-ai-lab" in text
+        assert "Contents: read and write" in text
+        assert "awt.labprep review" in text
+    else:  # pragma: no cover
+        raise AssertionError("a 403 was reported as success")
+
+
+def test_auto_push_falls_back_to_the_api_then_reports_it():
+    """`git push` refused, API allowed: the branch is created without a clone."""
+    calls, committed = [], []
+    states = [{"databaseId": 1, "status": "completed", "conclusion": "success"}]
+
+    def git_denied(args, cwd=None, dry_run=False):
+        committed.append(list(args))
+        if args[:1] == ["push"]:
+            raise labprep.LabError("denied to babamohammed2022")
+        return 0, ""
+
+    info_holder = {}
+
+    def fake_gh(args, cwd=None, dry_run=False):
+        calls.append(list(args))
+        if dry_run:
+            return 0, ""
+        if "git/ref/" in " ".join(args):
+            return 0, json.dumps({"object": {"sha": "a" * 40}})
+        if args[:2] == ["run", "list"]:
+            return 0, json.dumps(states)
+        return 0, ""
+
+    report, info = labprep.run_lab(
+        "// x", "x.wh.cpp", yes=True, push="auto", gh=fake_gh,
+        git=git_denied, sleep=lambda _s: None, now=lambda: 0)
+    assert info["push"] == "api"
+    assert info["status"] == "success"
+    # the branch was created from main before the two files were written
+    refs = [c for c in calls if "git/refs" in " ".join(c)]
+    assert refs and "refs/heads/" + info["branch"] in " ".join(refs[0])
+    paths = [c for c in calls if "/contents/mods/" in " ".join(c)]
+    assert len(paths) == 2

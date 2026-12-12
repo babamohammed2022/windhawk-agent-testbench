@@ -259,9 +259,14 @@ checks the packaging stays consistent with the tool.
 The review is static. To find out whether a mod hangs or crashes `explorer.exe`,
 hand it to the external Windows lab instead of claiming a result:
 ```bash
+python3 -m awt.labprep run mod.wh.cpp --yes               # the whole loop (~10 min of CI)
 python3 -m awt.labprep plan mod.wh.cpp --out lab/         # scenario.json + mod + notes
 python3 -m awt.labprep review report.md --mod mod.wh.cpp  # read what the runner published
 ```
+`run` writes a `test/...` branch on the lab repository and dispatches its
+workflow: never call it without the user's go-ahead, and never without `--yes`.
+If the token cannot write there, say which of the two ways forward applies; do
+not retry the same push.
 Upload `lab/scenario.json` and `lab/active_mod.wh.cpp` to
 `babamohammed2022/windhawk-ai-lab`, download `latest/report.md` from its
 `ci-results` branch, then `review` it next to the static review.

@@ -222,9 +222,13 @@ reads the Application event log for crashes and hangs. This repository only
 connects the two ends and refuses to oversell the result:
 
 ```bash
-python3 -m awt.labprep plan mod.wh.cpp --out lab/        # scenario + mod + notes to upload
+python3 -m awt.labprep run mod.wh.cpp --yes               # push, dispatch, wait, read (~10 min)
+python3 -m awt.labprep plan mod.wh.cpp --out lab/        # or prepare the files by hand
 python3 -m awt.labprep review report.md --mod mod.wh.cpp # read what the runner published
 ```
+
+`run` needs a token that may write to the lab repository; without it, the
+command fails with the two ways forward instead of a traceback.
 
 `review` prints the verdict, the environment, the assertions, the crash check and
 then **"What this run does not prove"**: the runner is Windows **Server** at
