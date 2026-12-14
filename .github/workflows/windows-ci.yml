@@ -64,7 +64,12 @@ on:
 
 jobs:
   native-windows:
-    runs-on: windows-latest
+    name: Native Windows (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -260,7 +265,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: windows-report
+          name: windows-report-${{ matrix.runner }}
           path: |
             .sandbox/windows-report.json
             .sandbox/backends.json
