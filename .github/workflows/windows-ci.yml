@@ -131,6 +131,13 @@ jobs:
           }
           exit $code
 
+      - name: install a consistent current MinGW-w64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc
+
       - name: locate a native MinGW toolchain
         id: toolchain
         shell: pwsh
@@ -196,7 +203,7 @@ jobs:
             $arguments += "--screenshot"
           }
           Write-Host "python $($arguments -join ' ')"
-          python @arguments *>&1 | Tee-Object -FilePath .sandbox/logs/native-run.log
+          python @arguments *>&1 | Tee-Object -FilePath .sandbox/logs/backend-run.log
           $code = $LASTEXITCODE
           $produced = Test-Path .sandbox/windows-report.json
           "runmod: exit=$code report=$produced" |
@@ -213,6 +220,12 @@ jobs:
             }
           }
           exit $code
+
+      - name: diagnose actual Windows loader dependencies
+        if: always()
+        shell: pwsh
+        run: |
+          python tools/action_center_server_diagnostics.py
 
       - name: step summary (honest, including what was NOT verified)
         if: always()
@@ -272,7 +285,8 @@ jobs:
             .sandbox/steps.log
             .sandbox/logs/unit-tests.log
             .sandbox/logs/selftest.log
-            .sandbox/logs/native-run.log
+            .sandbox/logs/*.log
+            .sandbox/logs/loader-diagnostics.json
             .sandbox/logs/screenshot-native-*.png
           if-no-files-found: warn
           retention-days: 30
