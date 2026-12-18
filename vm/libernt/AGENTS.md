@@ -1,5 +1,7 @@
 # Agent runbook: LiberNT as a secondary observation target
 
+For the standalone automated probe use [AUTOMATION.md](AUTOMATION.md). It does not need BenchDesk. The numbered steps below concern the optional interactive GUI only.
+
 Use this optional path for Win32 UI checks, not for claims about the Windows shell. Follow the root agent instructions for ordinary builds. Never treat a successful preflight as a mod pass.
 
 1. Record the source revision, mod ID, input digest, target architecture, SDK and guest release. Keep all downloads, disks, credentials and evidence outside the checkout. Never put credentials inside the VM.

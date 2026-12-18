@@ -414,3 +414,7 @@ See `AGENTS.md` for agent workflow, `docs/limitations.md` for what Wine cannot d
 [Build a disposable BenchDesk data disk or combine it with LiberNT for UEFI](vm/libernt/README.md).
 This opt-in Win32 preflight is separate from the Wine and Windows runners.
 It neither runs a mod automatically nor counts guest readiness as a Windows pass.
+
+**Unattended probe:** [compile a reviewed `.wh.cpp`, provision an offline UEFI
+VM, record before/after screenshots and read the shim's initialization result](vm/libernt/AUTOMATION.md).
+No BenchDesk installation required for this path. No Windows compatibility claim.

@@ -44,11 +44,12 @@ def mtool(tool, disk, *args, capture=False):
                           stdout=subprocess.PIPE if capture else None).stdout
 
 
-def build(src, dest, sdk=None):
+def build(src, dest, sdk=None, *, probe=False):
     if dest.exists() or dest.is_symlink():
         raise FileExistsError(dest)
-    if not (src/'BenchDesk.exe').is_file():
-        raise ValueError('Missing BenchDesk.exe')
+    entry = "go.exe" if probe else "BenchDesk.exe"
+    if not (src/entry).is_file():
+        raise ValueError("Missing " + entry)
     if sdk and not (sdk/'bin/g++.exe').is_file():
         raise ValueError('Invalid SDK directory')
     for root in [src] + ([sdk] if sdk else []):
@@ -62,7 +63,7 @@ def build(src, dest, sdk=None):
             f.truncate(SIZE)
         mtool('mformat',disk,'-F','-H','2048','-v','WHLAB','::')
         mtool('mcopy',disk,'-s',str(src),'::/BD')
-        if not (src/'Lab.exe').exists():
+        if not probe and not (src/'Lab.exe').exists():
             launcher = Path(tmp)/'Lab.exe'
             subprocess.run(['x86_64-w64-mingw32-gcc','-Os','-s','-mwindows',
                             str(Path(__file__).with_name('lab.c')),'-o',str(launcher),'-lshell32'],check=True)
@@ -72,7 +73,7 @@ def build(src, dest, sdk=None):
         with disk.open('ab') as f:
             f.write(footer(SIZE))
         validate(disk)
-        mtool('mdir',disk,'::/BD/Lab.exe')
+        mtool('mdir',disk,'::/BD/' + entry)
         os.link(disk,dest)  # same filesystem; never overwrite an existing disk
 
 

@@ -1,5 +1,7 @@
 # LiberNT guest lab · experimental
 
+**Headless agents:** start with [AUTOMATION.md](AUTOMATION.md). The GUI dependencies below apply only to interactive BenchDesk use.
+
 This optional sidecar builds fixed VHDs without mounting them, requiring root,
 modifying `awt`, or changing any existing runner. No automatic network access.
 Use a disposable VM: the LiveCD can run as SYSTEM. No host shares, credentials,

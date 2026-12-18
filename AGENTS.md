@@ -322,3 +322,10 @@ Never use that background to claim that this bench performs those steps.
 Everything stays inside this repository directory: Wine prefix, logs, builds and
 storage live in `.sandbox/`. Never write outside it; never touch host config except
 the per-prefix registry (CrashHandler) that `setup.sh` sets inside `.sandbox/prefix`.
+
+## Optional LiberNT evidence (separate from the normal verdict)
+For reviewed Win32 sources and a Linux x64 cross-build host, see
+[the unattended guest runbook](vm/libernt/AUTOMATION.md). It uses the existing
+builder, not Wine injection or an installed Windhawk service. Never promote a
+LiberNT initialization report to a Windows or public-hooks verdict. No BenchDesk
+bundle is required for this headless path. Existing defaults remain unchanged.
