@@ -408,3 +408,13 @@ Details: [`docs/visual-diff.md`](docs/visual-diff.md).
    optional screenshots collected into `.sandbox/report.json`.
 
 See `AGENTS.md` for agent workflow, `docs/limitations.md` for what Wine cannot do, and `docs/how-windhawk-works.md` for a source-based explanation of real Windhawk (in Italian).
+
+### Optional LiberNT guest lab (experimental)
+
+[Build a disposable BenchDesk data disk or combine it with LiberNT for UEFI](vm/libernt/README.md).
+This opt-in Win32 preflight is separate from the Wine and Windows runners.
+It neither runs a mod automatically nor counts guest readiness as a Windows pass.
+
+**Unattended probe:** [compile a reviewed `.wh.cpp`, provision an offline UEFI
+VM, record before/after screenshots and read the shim's initialization result](vm/libernt/AUTOMATION.md).
+No BenchDesk installation required for this path. No Windows compatibility claim.
