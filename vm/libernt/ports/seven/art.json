@@ -1,0 +1,32 @@
+[
+  [
+    "pnidui.dll",
+    "/download/symbols/pnidui.dll/5450390D9D000/pnidui.dll",
+    "67cfd88515dff73e5772e9cf805e74d62e851107cd7660eb83df405377282279",
+    "628224"
+  ],
+  [
+    "SndVolSSO.dll",
+    "/download/symbols/SndVolSSO.dll/5450366040000/SndVolSSO.dll",
+    "db09e74013eac1b8aca84ac95653ede33c6aa93287fa71da9769ebaaf6e95d58",
+    "234496"
+  ],
+  [
+    "batmeter.dll",
+    "/download/symbols/batmeter.dll/545054931F3000/batmeter.dll",
+    "f32f18d44f9a6511c73ca1a9a4a6edad38aff23a15fd4c75d9aaaaf31526a506",
+    "2022912"
+  ],
+  [
+    "win7-pnidui.dll",
+    "/download/symbols/pnidui.dll/4CE7B99D1ae000/pnidui.dll",
+    "9ab7c9f2e7f3d1cec4553d0df57e074121957055a9a4349946d354acb6fc4579",
+    "1750528"
+  ],
+  [
+    "win7-batmeter.dll",
+    "/download/symbols/batmeter.dll/4CE7C4E9ba000/batmeter.dll",
+    "ebbb7ca199ba4df231123922bd310d43de0104c6185b70fe0281b938d5336f2e",
+    "749568"
+  ]
+]

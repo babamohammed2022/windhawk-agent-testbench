@@ -1,0 +1,15 @@
+{
+ "showClock": 1,
+ "showCalendar": 1,
+ "showCpuMeter": 1,
+ "showStickyNotes": 0,
+ "clockSkin": "skin1",
+ "showSeconds": 1,
+ "clockName": "",
+ "calendarExpanded": 1,
+ "cpuMeterExpanded": 0,
+ "widgetOpacity": 100,
+ "widgetScale": 100,
+ "magneticSnap": 1,
+ "language": "it"
+}

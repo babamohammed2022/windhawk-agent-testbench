@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "version": "0.2.0",
+  "platform": "LiberNT-LiveCD-amd64",
+  "integration": "proposal-only",
+  "runtime": "Win32",
+  "ports": [
+    {"id":"retrobarnt","kind":"native-app","source":"retrobarnt/bar.c","file":"RetroBarNT.exe","class":"RetroBar.LiberNT","args":["--bench"],"restore":"Ctrl+F9"},
+    {"id":"openshell-host","kind":"adapter","source":"openshell-host/aligned.c","file":"osprobe.exe","requires":["Open-Shell 4.4.198 x64 adapted for X:\\OS"]},
+    {"id":"clock","kind":"native-app","source":"clock/time7.c","file":"time7.exe","class":"Aero7Clock","restore":"Esc"}
+  ]
+}

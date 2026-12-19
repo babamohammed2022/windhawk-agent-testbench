@@ -1,0 +1,2 @@
+EXPORTS
+ Wh_ModInit = _Z14WhTool_ModInitv

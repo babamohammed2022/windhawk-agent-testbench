@@ -1,0 +1,21 @@
+EXPORTS
+ CloseServiceHandle=ADVAPI32.CloseServiceHandle
+ RegOpenKeyExW=ADVAPI32.RegOpenKeyExW
+ RegQueryValueExW=ADVAPI32.RegQueryValueExW
+ RegCreateKeyExW=ADVAPI32.RegCreateKeyExW
+ RegSetValueExW=ADVAPI32.RegSetValueExW
+ OpenProcessToken=ADVAPI32.OpenProcessToken
+ LookupPrivilegeValueW=ADVAPI32.LookupPrivilegeValueW
+ AdjustTokenPrivileges=ADVAPI32.AdjustTokenPrivileges
+ GetTokenInformation=ADVAPI32.GetTokenInformation
+ GetUserNameW=ADVAPI32.GetUserNameW
+ RegOpenKeyExA=ADVAPI32.RegOpenKeyExA
+ RegQueryValueExA=ADVAPI32.RegQueryValueExA
+ RegEnumValueW=ADVAPI32.RegEnumValueW
+ RegDeleteValueW=ADVAPI32.RegDeleteValueW
+ GetCurrentHwProfileW=ADVAPI32.GetCurrentHwProfileW
+ OpenSCManagerW=ADVAPI32.OpenSCManagerW
+ OpenServiceW=ADVAPI32.OpenServiceW
+ RegCloseKey=ADVAPI32.RegCloseKey
+ QueryServiceStatus=ADVAPI32.QueryServiceStatus
+ InitiateShutdownW=unavailable

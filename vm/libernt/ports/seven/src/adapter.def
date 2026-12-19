@@ -1,0 +1,7 @@
+LIBRARY win81-taskbar-recreation.dll
+EXPORTS
+    Wh_ModInit = Begin
+    Wh_ModUninit = _Z12Wh_ModUninitv
+    Wh_ModAfterInit = Launch
+    Wh_ModBeforeUninit = _Z18Wh_ModBeforeUninitv
+    Wh_ModSettingsChanged = _Z21Wh_ModSettingsChangedv

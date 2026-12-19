@@ -1,0 +1,13 @@
+bin/
+__pycache__/
+*.iso
+
+*.exe
+*.dll
+*.o
+*.zip
+*.png
+*.bmp
+*.iso
+arrows.h
+theme.h
