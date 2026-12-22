@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import traceback
 import types
 import urllib.error
 import urllib.parse
@@ -24,34 +25,38 @@ sys.path.insert(0, str(VENDOR))
 
 
 def load_preprocessor() -> None:
-    """Load upstream's module on Python 3.11 with one syntactic rewrite.
+    """Load upstream's module on Python 3.11 with one kind of syntactic rewrite.
 
     Upstream uses PEP 695 (`type Macros = ...`), which needs Python 3.12+. The
     vendored file is kept byte-for-byte identical; only this in-memory shim
-    rewrites that single alias so the same logic can run on 3.11. It is recorded
+    rewrites those aliases so the same logic can run on 3.11. It is recorded
     in the fetch log and shown in the report.
     """
     path = VENDOR / "preprocessor.py"
     source = path.read_text(encoding="utf-8")
-    compat = []
     if sys.version_info < (3, 12):
         source, count = re.subn(
-            r"^type Macros = (.+)$", r"Macros = \1", source, flags=re.MULTILINE
+            r"^type (\w+) = ", r"\1 = ", source, flags=re.MULTILINE
         )
-        if count != 1:
-            raise RuntimeError("upstream preprocessor.py changed: PEP 695 alias not found")
-        compat.append("PEP 695 type alias rewritten in memory for Python 3.11")
+        if count:
+            COMPAT.append(f"PEP 695 type aliases ({count}) rewritten in memory for Python 3.11")
     module = types.ModuleType("preprocessor")
     module.__file__ = str(path)
     sys.modules["preprocessor"] = module
     exec(compile(source, str(path), "exec"), module.__dict__)
-    COMPAT.extend(compat)
 
 
 COMPAT: list[str] = []
-load_preprocessor()
-
-import pr_validation as validator  # noqa: E402  (path and shim set above)
+try:
+    load_preprocessor()
+    import pr_validation as validator  # noqa: E402  (path and shim set above)
+except Exception as exc:
+    # Missing PyYAML, or syntax this interpreter lacks: nothing was checked, so
+    # exit 3 ("unknown") instead of letting the mod be reported as blocked.
+    print("::error::PRGATE_VALIDATOR_CRASH: the official validator could not be "
+          f"loaded: {type(exc).__name__}: {exc}")
+    traceback.print_exc()
+    sys.exit(3)
 
 DATA_DIR = Path(os.environ["AWT_PRGATE_DATA_DIR"])
 
@@ -184,7 +189,6 @@ def main() -> int:
         code = 3
     except Exception as exc:  # a crash in the official validator is never a pass
         print(f"::error::PRGATE_VALIDATOR_CRASH: {type(exc).__name__}: {exc}")
-        import traceback
         traceback.print_exc()
         code = 3
     finally:

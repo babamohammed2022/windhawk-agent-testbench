@@ -294,12 +294,11 @@ def assess(args, snapshot: dict, result: dict, github_output: dict,
         note="Non-blocking in upstream CI, but a reviewer must inspect each item before merging.",
     ))
 
-    version_matrix = ["1.6.1", "1.7.3", "2.0.0-alpha.8"]
     gates.append(gate(
         "mod_compatibility_check",
         "Official compilation matrix (windhawk-cli / compile_mod.py)",
         "unavailable", True,
-        versions=version_matrix,
+        versions=snapshot["manifest"]["upstream"]["compile_matrix"],
         note="Requires real Windhawk developer builds on Windows; a mod that compiles here "
              "with this bench's shim is not a substitute. Check the GitHub check on the real PR.",
     ))

@@ -202,7 +202,7 @@ one-file PR diff, plus a dated catalog snapshot. Read `verdict.submission_readin
 * `ready_for_ci` — no local blockers. Say "no local blockers"; **never** "accepted",
   "approved" or "will be merged".
 * `unknown` — the validator did not complete. Report nothing as checked.
-The official compile matrix (Windhawk 1.6.1, 1.7.3, 2.0.0-alpha.8), PR flow/AI review
+The official compile matrix (Windhawk 1.6.1, 1.7.3, 2.0.0-beta.1), PR flow/AI review
 and human approval are always `unavailable`/`not_verifiable_here`. Quote that list, not a
 guess. `docs/pr-readiness.md` has the snapshot provenance and refresh procedure; keep the
 snapshot hashes verified with `python3 tests/unit/run_unit.py prgate`.
