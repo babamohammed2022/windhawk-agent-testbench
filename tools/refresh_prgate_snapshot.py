@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Refresh the offline data snapshot used by `python3 -m awt.prgate`.
+"""Refresh the upstream validators and the data used by `python3 -m awt.prgate`.
 
-The official PR validator fetches live data from the Windhawk catalog, the
-SPDX license list and winbindex. This tool records the data that can be
-recorded (GitHub API, authenticated) into `third_party/windhawk-pr-validation/data`
-so that the same checks can be replayed without network access. It stores
-metadata only: no mod source code, binaries or personal tokens.
+Copies the official PR validation scripts byte for byte from the current
+upstream commit into `third_party/windhawk-pr-validation`. The validator also
+fetches live data from the Windhawk catalog, the SPDX license list and
+winbindex: this tool records what can be recorded (GitHub API, authenticated)
+into its `data` directory, so that the same checks can be replayed without
+network access. Of the mods it stores metadata only: no source code, binaries
+or personal tokens.
 
 Usage:
     GH_TOKEN=... python3 tools/refresh_prgate_snapshot.py
@@ -32,8 +34,14 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "third_party" / "windhawk-pr-validation" / "data"
+VENDOR = ROOT / "third_party" / "windhawk-pr-validation"
+OUT = VENDOR / "data"
 MODS_REPO = "ramensoftware/windhawk-mods"
+UPSTREAM_SCRIPTS = (
+    "pr_validation.py", "preprocessor.py", "extract_mod_symbols.py",
+    "pull_request_template.md",
+)
+COMPATIBILITY_WORKFLOW = "mod_compatibility_check.yml"
 SPDX_REPO = "spdx/license-list-data"
 API = "https://api.github.com"
 
@@ -112,6 +120,16 @@ def synthetic_source(lines: list[str]) -> str:
     return "// ==WindhawkMod==\n" + "\n".join(lines) + "\n// ==/WindhawkMod==\n"
 
 
+def compile_matrix(workflow: str) -> list[str]:
+    """Windhawk versions the upstream compile check runs, commented-out ones excluded."""
+    block = re.search(r"^\s*version:\s*\[(.*?)\]", workflow, re.M | re.S)
+    active = re.sub(r"#.*", "", block.group(1)) if block else ""
+    versions = re.findall(r"""['"]([^'"]+)['"]""", active)
+    if not versions:
+        raise SystemExit(f"cannot read the version matrix in {COMPATIBILITY_WORKFLOW}")
+    return versions
+
+
 def write_json(name: str, value: object) -> str:
     path = OUT / name
     text = json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
@@ -132,6 +150,18 @@ def main() -> int:
     upstream = gh.get(f"/repos/{MODS_REPO}/commits/main")
     commit = upstream["sha"]
     print(f"windhawk-mods main: {commit}")
+
+    def upstream_file(directory: str, name: str) -> bytes:
+        entries = gh.get(f"/repos/{MODS_REPO}/contents/{directory}?ref={commit}")
+        return gh.blob(next(e["sha"] for e in entries if e["name"] == name))
+
+    # Read first, write later: a renamed script or an unreadable version matrix
+    # must stop the refresh before any vendored file is replaced.
+    scripts = {name: upstream_file(".github", name) for name in UPSTREAM_SCRIPTS}
+    versions = compile_matrix(
+        upstream_file(".github/workflows", COMPATIBILITY_WORKFLOW).decode("utf-8")
+    )
+    print(f"upstream compile matrix: {', '.join(versions)}")
 
     author_raw = gh.blob(gh.get(f"/repos/{MODS_REPO}/contents/mod_author_data.json?ref=pages")["sha"])
     author_data = json.loads(author_raw)
@@ -203,26 +233,27 @@ def main() -> int:
     print(f"catalog.json: {len(catalog)} mods, sha256={catalog_hash[:12]}")
     print(f"windows_filenames.json: {len(filenames)} names (derived, not winbindex), sha256={filenames_hash[:12]}")
 
-    # Pin the exact copies of the upstream scripts checked into this repository.
-    vendor = OUT.parent
-    script_hashes = {
-        name: hashlib.sha256((vendor / name).read_bytes()).hexdigest()
-        for name in ("pr_validation.py", "preprocessor.py", "extract_mod_symbols.py",
-                     "pull_request_template.md")
-    }
+    # Write the scripts of the very commit the manifest records. Hashing the
+    # local files instead would pin an old copy as an exact copy of a newer commit.
+    script_hashes = {}
+    for name, content in scripts.items():
+        script_hashes[name] = hashlib.sha256(content).hexdigest()
+        changed = content != (VENDOR / name).read_bytes()
+        (VENDOR / name).write_bytes(content)
+        print(f"{name}: {'updated' if changed else 'unchanged'}, sha256={script_hashes[name][:12]}")
+
     manifest = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "upstream": {
             "repository": f"https://github.com/{MODS_REPO}",
             "commit": commit,
             "workflow": ".github/workflows/pr_validation.yml",
-            "compatibility_workflow": ".github/workflows/mod_compatibility_check.yml",
+            "compatibility_workflow": f".github/workflows/{COMPATIBILITY_WORKFLOW}",
+            "compile_matrix": versions,
             "pr_checks": [
                 "Test changed files",
                 "Manual review",
-                "run (1.6.1)",
-                "run (1.7.3)",
-                "run (2.0.0-alpha.8)",
+                *(f"run ({version})" for version in versions),
                 "run",
             ],
             "other_pr_workflows": [
@@ -232,10 +263,8 @@ def main() -> int:
             ],
         },
         "files": {
-            "pr_validation.py": {"sha256": script_hashes["pr_validation.py"], "exact": True},
-            "preprocessor.py": {"sha256": script_hashes["preprocessor.py"], "exact": True},
-            "extract_mod_symbols.py": {"sha256": script_hashes["extract_mod_symbols.py"], "exact": True},
-            "pull_request_template.md": {"sha256": script_hashes["pull_request_template.md"], "exact": True},
+            **{name: {"sha256": digest, "exact": True}
+               for name, digest in script_hashes.items()},
             "mod_author_data.json": {
                 "url": f"https://raw.githubusercontent.com/{MODS_REPO}/pages/mod_author_data.json",
                 "sha256": author_hash, "exact": True,
@@ -257,7 +286,7 @@ def main() -> int:
         },
     }
     write_json("manifest.json", manifest)
-    print("wrote data/manifest.json")
+    print("wrote data/manifest.json; now update the commit, date and versions quoted in the docs")
     return 0
 
 

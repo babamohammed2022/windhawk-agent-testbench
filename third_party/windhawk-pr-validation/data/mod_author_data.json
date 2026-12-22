@@ -14,8 +14,15 @@
   "homepages": [
    "https://github.com/0Allu/better-volume-mixer",
    "https://github.com/0Allu/minimize-to-tray",
-   "https://github.com/0Allu/quick-share-flyout"
+   "https://github.com/0Allu/quick-share-flyout",
+   "https://github.com/0Allu/wireless-quick-settings"
   ]
+ },
+ "https://github.com/1-dot": {
+  "author": "1Dot",
+  "github": "https://github.com/1-Dot",
+  "githubId": 28841576,
+  "homepages": []
  },
  "https://github.com/2ndsky95": {
   "author": "2ndSky95",
@@ -27,6 +34,12 @@
   "author": "3DDinosaur",
   "github": "https://github.com/3DDinosaur",
   "githubId": 70181464,
+  "homepages": []
+ },
+ "https://github.com/4tubborn": {
+  "author": "4tubborn",
+  "github": "https://github.com/4tubborn",
+  "githubId": 211122913,
   "homepages": []
  },
  "https://github.com/abdullah-masood-05": {
@@ -51,7 +64,9 @@
   "author": "Analytic Endeavors",
   "github": "https://github.com/ae-reid-havens",
   "githubId": 223911897,
-  "homepages": []
+  "homepages": [
+   "https://analyticendeavors.com/"
+  ]
  },
  "https://github.com/aenerv7": {
   "author": "aenerv7",
@@ -112,6 +127,12 @@
   "githubId": 60306510,
   "homepages": []
  },
+ "https://github.com/alchimistje": {
+  "author": "Alchimistje",
+  "github": "https://github.com/Alchimistje",
+  "githubId": 201826598,
+  "homepages": []
+ },
  "https://github.com/alessandro-vecchio": {
   "author": "Alessandro-Vecchio",
   "github": "https://github.com/Alessandro-Vecchio",
@@ -123,8 +144,10 @@
   "github": "https://github.com/ali0zdas",
   "githubId": 116800700,
   "homepages": [
+   "https://aliozdas.is-a.dev/windhawk-mod-lock-screen-clock-styler/",
    "https://aliozdas.is-a.dev"
-  ]
+  ],
+  "twitter": "https://twitter.com/ali0zdas"
  },
  "https://github.com/alivca": {
   "author": "Jaali",
@@ -171,6 +194,14 @@
   "homepages": [],
   "twitter": "https://twitter.com/amrsatrio"
  },
+ "https://github.com/andreigr0": {
+  "author": "Andrey Gritsay",
+  "github": "https://github.com/Andreigr0",
+  "githubId": 44437712,
+  "homepages": [
+   "https://github.com/Andreigr0/translucent-taskmgr"
+  ]
+ },
  "https://github.com/anixx": {
   "author": "Anixx",
   "github": "https://github.com/Anixx",
@@ -181,6 +212,12 @@
   "author": "AnnAngela",
   "github": "https://github.com/AnnAngela",
   "githubId": 9762652,
+  "homepages": []
+ },
+ "https://github.com/anqarium": {
+  "author": "Anqarium",
+  "github": "https://github.com/Anqarium",
+  "githubId": 62297859,
   "homepages": []
  },
  "https://github.com/antoshika": {
@@ -225,6 +262,12 @@
   "author": "Arimodu",
   "github": "https://github.com/Arimodu",
   "githubId": 44728973,
+  "homepages": []
+ },
+ "https://github.com/aristidebh": {
+  "author": "AristideBH",
+  "github": "https://github.com/AristideBH",
+  "githubId": 11951633,
   "homepages": []
  },
  "https://github.com/armaninyow": {
@@ -303,11 +346,25 @@
   "githubId": 104038740,
   "homepages": []
  },
+ "https://github.com/baalgarthem": {
+  "author": "Baalgarthem",
+  "github": "https://github.com/Baalgarthem",
+  "githubId": 125775153,
+  "homepages": []
+ },
  "https://github.com/babamohammed2022": {
   "author": "babamohammed",
   "github": "https://github.com/babamohammed2022",
   "githubId": 177623138,
   "homepages": []
+ },
+ "https://github.com/bacoinz": {
+  "author": "bacoinz",
+  "github": "https://github.com/bacoinz",
+  "githubId": 115669352,
+  "homepages": [
+   "https://github.com/bacoinz/Windhawk-Tray-EQ"
+  ]
  },
  "https://github.com/bardelyne": {
   "author": "bardelyne",
@@ -410,6 +467,7 @@
   "githubId": 286497211,
   "homepages": [
    "https://github.com/brideinflame-rgb/Mac-OS-27-Finder-Bar",
+   "https://github.com/brideinflame-rgb/Mac-OS-Widgets",
    "https://github.com/brideinflame-rgb/Siri-Plus-Launchpad"
   ]
  },
@@ -456,6 +514,12 @@
   "author": "CatmanFan / Mr._Lechkar",
   "github": "https://github.com/CatmanFan",
   "githubId": 30674270,
+  "homepages": []
+ },
+ "https://github.com/ceeprus": {
+  "author": "ceeprus",
+  "github": "https://github.com/ceeprus",
+  "githubId": 58228910,
   "homepages": []
  },
  "https://github.com/cesarkali": {
@@ -509,6 +573,12 @@
   "author": "Choihyunseok1",
   "github": "https://github.com/Choihyunseok1",
   "githubId": 234888571,
+  "homepages": []
+ },
+ "https://github.com/chokkyau": {
+  "author": "chokky",
+  "github": "https://github.com/chokkyAU",
+  "githubId": 13431650,
   "homepages": []
  },
  "https://github.com/chrisc44890": {
@@ -582,8 +652,9 @@
  "https://github.com/crazyboyybs": {
   "author": "crazyboyybs",
   "github": "https://github.com/crazyboyybs",
-  "githubId": 138876147,
-  "homepages": []
+  "githubId": null,
+  "homepages": [],
+  "renamedTo": "https://github.com/danisongit"
  },
  "https://github.com/crazytim71": {
   "author": "CrazyTim71",
@@ -617,16 +688,36 @@
    "https://ctravkin.ru"
   ]
  },
+ "https://github.com/cyojkoy": {
+  "author": "CYoJkoY",
+  "github": "https://github.com/CYoJkoY",
+  "githubId": 174798161,
+  "homepages": []
+ },
  "https://github.com/cyprinuscarpio": {
   "author": "Waldemar",
   "github": "https://github.com/CyprinusCarpio",
   "githubId": 23746867,
   "homepages": []
  },
+ "https://github.com/d-p4d-67": {
+  "author": "d-p4d-67",
+  "github": "https://github.com/d-p4d-67",
+  "githubId": 184286734,
+  "homepages": [
+   "https://github.com/d-p4d-67/Disable-USB-Scan-and-Fix-Dialog-Windows-11"
+  ]
+ },
  "https://github.com/d0gkiller87": {
   "author": "d0gkiller87",
   "github": "https://github.com/d0gkiller87",
   "githubId": 32069685,
+  "homepages": []
+ },
+ "https://github.com/daboor-14": {
+  "author": "Daboor",
+  "github": "https://github.com/Daboor-14",
+  "githubId": 78107878,
   "homepages": []
  },
  "https://github.com/dahasakinolamazdim": {
@@ -639,6 +730,12 @@
   "author": "@danalec",
   "github": "https://github.com/danalec",
   "githubId": 2339131,
+  "homepages": []
+ },
+ "https://github.com/danisongit": {
+  "author": "DanIsOnGit",
+  "github": "https://github.com/DanIsOnGit",
+  "githubId": 138876147,
   "homepages": []
  },
  "https://github.com/danrotaru": {
@@ -714,6 +811,12 @@
   ],
   "twitter": "https://twitter.com/dpakb_"
  },
+ "https://github.com/deepma1ya": {
+  "author": "Deepma1ya",
+  "github": "https://github.com/Deepma1ya",
+  "githubId": 208655833,
+  "homepages": []
+ },
  "https://github.com/dekvas": {
   "author": "dekvas",
   "github": "https://github.com/dekvas",
@@ -725,6 +828,9 @@
   "github": "https://github.com/Dev-StudioCode",
   "githubId": 256984880,
   "homepages": [
+   "https://github.com/Dev-StudioCode/Windows-Hardware-Volume-Preset",
+   "https://github.com/Dev-StudioCode/FluxDesk",
+   "https://github.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select",
    "https://github.com/Dev-StudioCode/ZoneShift"
   ]
  },
@@ -732,7 +838,9 @@
   "author": "Himanshu",
   "github": "https://github.com/devcode90",
   "githubId": 203455456,
-  "homepages": []
+  "homepages": [
+   "https://island-site-phi.vercel.app/"
+  ]
  },
  "https://github.com/dhakadg": {
   "author": "lost_husky",
@@ -754,6 +862,18 @@
    "https://github.com/digart11/explorer-info-bar"
   ]
  },
+ "https://github.com/dineroone": {
+  "author": "DineroOne",
+  "github": "https://github.com/DineroOne",
+  "githubId": 26013814,
+  "homepages": []
+ },
+ "https://github.com/dingtaiqi": {
+  "author": "Dingtaiqi",
+  "github": "https://github.com/Dingtaiqi",
+  "githubId": 107164943,
+  "homepages": []
+ },
  "https://github.com/dirtyrazkl": {
   "author": "dirtyrazkl",
   "github": "https://github.com/dirtyrazkl",
@@ -764,6 +884,20 @@
   "author": "dion",
   "github": "https://github.com/dismedan-dion",
   "githubId": 349578413,
+  "homepages": []
+ },
+ "https://github.com/doctorleonardchurch": {
+  "author": "doctorleonardchurch",
+  "github": "https://github.com/doctorleonardchurch",
+  "githubId": 362321973,
+  "homepages": [
+   "https://github.com/doctorleonardchurch/taskbar-icon-lock"
+  ]
+ },
+ "https://github.com/double-crunch": {
+  "author": "DoubleCrunch",
+  "github": "https://github.com/Double-Crunch",
+  "githubId": 188621858,
   "homepages": []
  },
  "https://github.com/doyounatureq": {
@@ -794,6 +928,14 @@
   "githubId": 14846,
   "homepages": []
  },
+ "https://github.com/dszae": {
+  "author": "Dszae",
+  "github": "https://github.com/Dszae",
+  "githubId": 244570450,
+  "homepages": [
+   "https://github.com/Dszae/AltTabs"
+  ]
+ },
  "https://github.com/dulappy": {
   "author": "Dulappy",
   "github": "https://github.com/Dulappy",
@@ -814,6 +956,12 @@
    "https://edm115.dev/"
   ],
   "twitter": "https://twitter.com/_edm115"
+ },
+ "https://github.com/elektrogvozd": {
+  "author": "ElektroGvozd",
+  "github": "https://github.com/ElektroGvozd",
+  "githubId": 361488349,
+  "homepages": []
  },
  "https://github.com/eliasilyz": {
   "author": "Farael Hanafi",
@@ -914,6 +1062,12 @@
   "githubId": 92898024,
   "homepages": []
  },
+ "https://github.com/evzem1": {
+  "author": "EvZem",
+  "github": "https://github.com/EvZem1",
+  "githubId": 167549577,
+  "homepages": []
+ },
  "https://github.com/exiledeye": {
   "author": "Exiled Eye",
   "github": "https://github.com/ExiledEye",
@@ -936,10 +1090,28 @@
    "https://github.com/Faelayis/Mutelith"
   ]
  },
+ "https://github.com/farcast3r": {
+  "author": "Jake Devereux",
+  "github": "https://github.com/farcast3r",
+  "githubId": 156135703,
+  "homepages": []
+ },
+ "https://github.com/fearedfusionx": {
+  "author": "FearedFusionX",
+  "github": "https://github.com/FearedFusionX",
+  "githubId": 88568205,
+  "homepages": []
+ },
  "https://github.com/felinyu": {
   "author": "Felinyu",
   "github": "https://github.com/Felinyu",
   "githubId": 245357969,
+  "homepages": []
+ },
+ "https://github.com/fernweh2026": {
+  "author": "Fernweh2026",
+  "github": "https://github.com/Fernweh2026",
+  "githubId": 302389650,
   "homepages": []
  },
  "https://github.com/feuerdraws": {
@@ -964,6 +1136,18 @@
   "author": "Frankh93",
   "github": "https://github.com/frankh93",
   "githubId": 16171231,
+  "homepages": []
+ },
+ "https://github.com/frankinyusketch": {
+  "author": "frankinyu_SKETCH",
+  "github": "https://github.com/franKinyuSKETCH",
+  "githubId": 86905770,
+  "homepages": []
+ },
+ "https://github.com/freedomportal": {
+  "author": "Faci Labs",
+  "github": "https://github.com/FreedomPortal",
+  "githubId": 211476989,
   "homepages": []
  },
  "https://github.com/freshp-0325": {
@@ -999,6 +1183,12 @@
   "homepages": [],
   "twitter": "https://x.com/georgi_ai_"
  },
+ "https://github.com/gesteral": {
+  "author": "gesteral",
+  "github": "https://github.com/gesteral",
+  "githubId": 225414147,
+  "homepages": []
+ },
  "https://github.com/getrektbynoob15": {
   "author": "Getrektbynoob15",
   "github": "https://github.com/getrektbynoob15",
@@ -1009,7 +1199,8 @@
   "author": "getrektbynoob20",
   "github": "https://github.com/getrektbynoob20",
   "githubId": null,
-  "homepages": []
+  "homepages": [],
+  "renamedTo": "https://github.com/getrektbynoob15"
  },
  "https://github.com/gf-huang": {
   "author": "GF-Huang",
@@ -1047,6 +1238,12 @@
   "githubId": 142233342,
   "homepages": []
  },
+ "https://github.com/grable0": {
+  "author": "grable",
+  "github": "https://github.com/grable0",
+  "githubId": 352842823,
+  "homepages": []
+ },
  "https://github.com/grn15rens": {
   "author": "grn15RenS",
   "github": "https://github.com/grn15RenS",
@@ -1065,6 +1262,12 @@
   "githubId": 350805912,
   "homepages": []
  },
+ "https://github.com/haddy18": {
+  "author": "Haddy18",
+  "github": "https://github.com/Haddy18",
+  "githubId": 36438084,
+  "homepages": []
+ },
  "https://github.com/hahawth": {
   "author": "Creeam",
   "github": "https://github.com/HaHaWTH",
@@ -1080,8 +1283,9 @@
  "https://github.com/haniobaid": {
   "author": "haniobaid",
   "github": "https://github.com/haniobaid",
-  "githubId": 47125099,
-  "homepages": []
+  "githubId": null,
+  "homepages": [],
+  "renamedTo": "https://github.com/hyobd"
  },
  "https://github.com/hashah2311": {
   "author": "Hashah2311",
@@ -1122,6 +1326,8 @@
   "github": "https://github.com/HeyOkay",
   "githubId": 122743407,
   "homepages": [
+   "https://github.com/HeyOkay/ExplorerVideoScrubber",
+   "https://github.com/HeyOkay/Refined-Quick-Settings-and-Sound",
    "https://github.com/HeyOkay/TrayOverflowList"
   ]
  },
@@ -1163,6 +1369,12 @@
   "githubId": 108892687,
   "homepages": []
  },
+ "https://github.com/hyobd": {
+  "author": "hyobd",
+  "github": "https://github.com/hyobd",
+  "githubId": 47125099,
+  "homepages": []
+ },
  "https://github.com/igoredm": {
   "author": "igoredm",
   "github": "https://github.com/igoredm",
@@ -1202,7 +1414,8 @@
   "githubId": 295683270,
   "homepages": [
    "https://github.com/IMiloDev/OverhauldedWin",
-   "https://github.com/IMiloDev/OverhauldedWin-Task-Switcher"
+   "https://github.com/IMiloDev/OverhauldedWin-Task-Switcher",
+   "https://github.com/IMiloDev/Overhaulded-Desktop-Grid"
   ]
  },
  "https://github.com/incconutwo": {
@@ -1220,6 +1433,12 @@
   ],
   "twitter": "https://twitter.com/Ingan121"
  },
+ "https://github.com/inotox": {
+  "author": "Inotox",
+  "github": "https://github.com/Inotox",
+  "githubId": 57063833,
+  "homepages": []
+ },
  "https://github.com/insane66613": {
   "author": "Math Shamenson",
   "github": "https://github.com/insane66613",
@@ -1231,6 +1450,7 @@
   "github": "https://github.com/isousluer",
   "githubId": 3187103,
   "homepages": [
+   "https://github.com/isousluer/chrome-recent-tab-switcher",
    "https://github.com/isousluer/twinkle-brightness"
   ]
  },
@@ -1274,6 +1494,20 @@
   "github": "https://github.com/j--m",
   "githubId": 537851,
   "homepages": []
+ },
+ "https://github.com/jakubix30": {
+  "author": "Jäkubix",
+  "github": "https://github.com/jakubix30",
+  "githubId": 65811793,
+  "homepages": []
+ },
+ "https://github.com/javierpetrucci": {
+  "author": "javierpetrucci",
+  "github": "https://github.com/javierpetrucci",
+  "githubId": 7356712,
+  "homepages": [
+   "https://github.com/javierpetrucci/windhawk-enable-preview-pane-for-downloads"
+  ]
  },
  "https://github.com/jayll1303": {
   "author": "jayll1303",
@@ -1342,8 +1576,15 @@
   "github": "https://github.com/JohhannasReyn",
   "githubId": 127910206,
   "homepages": [
-   "https://thegnosys.com/"
+   "https://thegnosys.com/",
+   "https://thegnosys.com"
   ]
+ },
+ "https://github.com/jon-liss": {
+  "author": "jon-liss",
+  "github": "https://github.com/jon-liss",
+  "githubId": 281732054,
+  "homepages": []
  },
  "https://github.com/jtnqr": {
   "author": "jtnqr",
@@ -1358,6 +1599,12 @@
   "homepages": [
    "https://github.com/JudeCJz/confetti-spawner"
   ]
+ },
+ "https://github.com/juliazero": {
+  "author": "juliazero",
+  "github": "https://github.com/juliazero",
+  "githubId": 11527277,
+  "homepages": []
  },
  "https://github.com/jvlasek": {
   "author": "Jakub Vlášek",
@@ -1382,10 +1629,24 @@
   ],
   "twitter": "https://twitter.com/kawaipure"
  },
+ "https://github.com/kentakang": {
+  "author": "shiinamachi",
+  "github": "https://github.com/kentakang",
+  "githubId": 11825619,
+  "homepages": [
+   "https://github.com/shiinamachi"
+  ]
+ },
  "https://github.com/khonloi": {
   "author": "khonloi",
   "github": "https://github.com/khonloi",
   "githubId": 169874532,
+  "homepages": []
+ },
+ "https://github.com/kirillshchetinnikov": {
+  "author": "Kirill Shchetinnikov",
+  "github": "https://github.com/KirillShchetinnikov",
+  "githubId": 98528966,
   "homepages": []
  },
  "https://github.com/kismeria": {
@@ -1399,6 +1660,14 @@
   "github": "https://github.com/kivsak",
   "githubId": 170975967,
   "homepages": []
+ },
+ "https://github.com/kkkkeybird": {
+  "author": "KKKKeybird",
+  "github": "https://github.com/KKKKeybird",
+  "githubId": 85860208,
+  "homepages": [
+   "https://github.com/KKKKeybird/native-audio-router"
+  ]
  },
  "https://github.com/koewen": {
   "author": "Koewen",
@@ -1446,11 +1715,25 @@
   "githubId": 273653708,
   "homepages": []
  },
+ "https://github.com/laodaooo": {
+  "author": "laodaoOo",
+  "github": "https://github.com/laodaoOo",
+  "githubId": 102310625,
+  "homepages": []
+ },
  "https://github.com/larsgudm": {
   "author": "Lars",
   "github": "https://github.com/LarsGudm",
   "githubId": 188203003,
   "homepages": []
+ },
+ "https://github.com/leandroribeir0": {
+  "author": "Leandro Ribeiro",
+  "github": "https://github.com/leandroribeir0",
+  "githubId": 62257278,
+  "homepages": [
+   "https://leandroribeiro.dev/"
+  ]
  },
  "https://github.com/learn-more": {
   "author": "Mark Jansen",
@@ -1471,7 +1754,8 @@
   "githubId": null,
   "homepages": [
    "https://github.com/lemon-web-stack"
-  ]
+  ],
+  "renamedTo": "https://github.com/its-lemon"
  },
  "https://github.com/lemoscaio": {
   "author": "Caio Lemos",
@@ -1602,7 +1886,8 @@
    "https://github.com/luizbizzio/archive-preview",
    "https://github.com/luizbizzio/recycle-bin-file-preview",
    "https://github.com/luizbizzio/task-manager-pause-button",
-   "https://github.com/luizbizzio/taskbar-zones"
+   "https://github.com/luizbizzio/taskbar-zones",
+   "https://github.com/luizbizzio/uninstall-here"
   ]
  },
  "https://github.com/luizgununes": {
@@ -1666,6 +1951,12 @@
   "githubId": 99025360,
   "homepages": []
  },
+ "https://github.com/mamt104": {
+  "author": "mamt104",
+  "github": "https://github.com/mamt104",
+  "githubId": 107180036,
+  "homepages": []
+ },
  "https://github.com/marco-kretz": {
   "author": "Marco Kretz",
   "github": "https://github.com/marco-kretz",
@@ -1691,6 +1982,14 @@
   "github": "https://github.com/mariogomesbarbosa",
   "githubId": 20422834,
   "homepages": []
+ },
+ "https://github.com/markc719": {
+  "author": "Markc719",
+  "github": "https://github.com/Markc719",
+  "githubId": 162500999,
+  "homepages": [
+   "https://github.com/Markc719/desktop-app-groups"
+  ]
  },
  "https://github.com/martin-kaiser-0": {
   "author": "Martin Kaiser",
@@ -1733,6 +2032,12 @@
   "githubId": 268778959,
   "homepages": []
  },
+ "https://github.com/mdozkanji": {
+  "author": "mdozkanji",
+  "github": "https://github.com/mdozkanji",
+  "githubId": 82369917,
+  "homepages": []
+ },
  "https://github.com/meidios": {
   "author": "MEI",
   "github": "https://github.com/Meidios",
@@ -1755,7 +2060,8 @@
   "author": "meteoni",
   "github": "https://github.com/Meteony",
   "githubId": null,
-  "homepages": []
+  "homepages": [],
+  "renamedTo": "https://github.com/meteoni"
  },
  "https://github.com/mggsk": {
   "author": "Mgg Sk",
@@ -1767,6 +2073,12 @@
   "author": "Mgrmjp",
   "github": "https://github.com/Mgrmjp",
   "githubId": 25221891,
+  "homepages": []
+ },
+ "https://github.com/mightypotato22": {
+  "author": "MightyPotato22",
+  "github": "https://github.com/MightyPotato22",
+  "githubId": 128602369,
   "homepages": []
  },
  "https://github.com/mikybuilds": {
@@ -1803,6 +2115,20 @@
    "https://github.com/mirukurusan/screen-off-no-sleep"
   ]
  },
+ "https://github.com/mmmmegzzzzz": {
+  "author": "Megz",
+  "github": "https://github.com/mmmmegzzzzz",
+  "githubId": 248030724,
+  "homepages": []
+ },
+ "https://github.com/mobeigi": {
+  "author": "mobeigi",
+  "github": "https://github.com/mobeigi",
+  "githubId": 5266113,
+  "homepages": [
+   "https://mobeigi.com/"
+  ]
+ },
  "https://github.com/mode0192": {
   "author": "mode0192",
   "github": "https://github.com/mode0192",
@@ -1833,6 +2159,12 @@
   "author": "mwalker212",
   "github": "https://github.com/mwalker212",
   "githubId": 29734958,
+  "homepages": []
+ },
+ "https://github.com/mxxqn": {
+  "author": "Maxxwell Quinn",
+  "github": "https://github.com/MXXQN",
+  "githubId": 359129801,
   "homepages": []
  },
  "https://github.com/mykolazozul": {
@@ -1876,6 +2208,14 @@
   "githubId": 33526036,
   "homepages": []
  },
+ "https://github.com/neel0012-r": {
+  "author": "neel0012-r",
+  "github": "https://github.com/neel0012-r",
+  "githubId": 231155197,
+  "homepages": [
+   "https://github.com/neel0012-r/NotifyEnhanced"
+  ]
+ },
  "https://github.com/nehoray-bitan": {
   "author": "Nehoray-Bitan",
   "github": "https://github.com/Nehoray-Bitan",
@@ -1895,6 +2235,13 @@
   "homepages": [
    "https://nerdworld.de/"
   ]
+ },
+ "https://github.com/nghtwre-crypto": {
+  "author": "nghtwre-crypto",
+  "github": "https://github.com/nghtwre-crypto",
+  "githubId": null,
+  "homepages": [],
+  "renamedTo": "https://github.com/nottstalgic"
  },
  "https://github.com/nh4700-ai": {
   "author": "Hamid",
@@ -1942,6 +2289,18 @@
   "githubId": 330139816,
   "homepages": []
  },
+ "https://github.com/notalocalmoderator": {
+  "author": "chartersamster",
+  "github": "https://github.com/notalocalmoderator",
+  "githubId": 197669638,
+  "homepages": []
+ },
+ "https://github.com/nottstalgic": {
+  "author": "Nottstalgic",
+  "github": "https://github.com/Nottstalgic",
+  "githubId": 258880426,
+  "homepages": []
+ },
  "https://github.com/nox1st": {
   "author": "noX1st",
   "github": "https://github.com/noX1st",
@@ -1984,6 +2343,12 @@
   "githubId": 4981523,
   "homepages": []
  },
+ "https://github.com/parallax373": {
+  "author": "Parallax373",
+  "github": "https://github.com/Parallax373",
+  "githubId": 98035652,
+  "homepages": []
+ },
  "https://github.com/peter2oo1": {
   "author": "Peter2oo1",
   "github": "https://github.com/Peter2oo1",
@@ -2012,6 +2377,12 @@
   "author": "pleromyst",
   "github": "https://github.com/pleromyst",
   "githubId": 318439048,
+  "homepages": []
+ },
+ "https://github.com/poohpiggy": {
+  "author": "poohpiggy",
+  "github": "https://github.com/poohpiggy",
+  "githubId": 120317771,
   "homepages": []
  },
  "https://github.com/prasmit2410": {
@@ -2062,7 +2433,8 @@
   "author": "@sharexza",
   "github": "https://github.com/raviadityasetiawan-oss",
   "githubId": null,
-  "homepages": []
+  "homepages": [],
+  "renamedTo": "https://github.com/sharexza"
  },
  "https://github.com/rbnd": {
   "author": "RobotsNeverDie",
@@ -2142,6 +2514,12 @@
   "githubId": 157146435,
   "homepages": []
  },
+ "https://github.com/roccozero": {
+  "author": "RoccoZero",
+  "github": "https://github.com/RoccoZero",
+  "githubId": 33149580,
+  "homepages": []
+ },
  "https://github.com/rockinggreninja-bot": {
   "author": "rockinggreninja-bot",
   "github": "https://github.com/rockinggreninja-bot",
@@ -2158,6 +2536,12 @@
   "author": "rodrigothomazi",
   "github": "https://github.com/RodrigoThomazi",
   "githubId": 45003943,
+  "homepages": []
+ },
+ "https://github.com/roeseth": {
+  "author": "Molko",
+  "github": "https://github.com/roeseth",
+  "githubId": 41995115,
   "homepages": []
  },
  "https://github.com/rom4ster": {
@@ -2224,6 +2608,12 @@
    "https://github.com/SAM2WOW/micrographics-taskbar-clock"
   ]
  },
+ "https://github.com/sammysco": {
+  "author": "SammySco",
+  "github": "https://github.com/SammySco",
+  "githubId": 108515045,
+  "homepages": []
+ },
  "https://github.com/sanekxarcs": {
   "author": "Sanekx Arcs",
   "github": "https://github.com/SanekxArcs",
@@ -2235,6 +2625,14 @@
   "github": "https://github.com/sanskarprasad",
   "githubId": 77920907,
   "homepages": []
+ },
+ "https://github.com/sarthakaksh": {
+  "author": "sarthakaksh",
+  "github": "https://github.com/sarthakaksh",
+  "githubId": 291210674,
+  "homepages": [
+   "https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets"
+  ]
  },
  "https://github.com/sb4ssman": {
   "author": "sb4ssman",
@@ -2266,6 +2664,12 @@
   "author": "sharexza",
   "github": "https://github.com/sharexza",
   "githubId": 243361694,
+  "homepages": []
+ },
+ "https://github.com/sharkit-sys": {
+  "author": "SharkIT-sys",
+  "github": "https://github.com/SharkIT-sys",
+  "githubId": 161527475,
   "homepages": []
  },
  "https://github.com/shifting-whistler": {
@@ -2311,6 +2715,12 @@
   "homepages": [
    "https://github.com/SixFive7/taskbar-spatial-order"
   ]
+ },
+ "https://github.com/sjain882": {
+  "author": "sjain882",
+  "github": "https://github.com/sjain882",
+  "githubId": 43217178,
+  "homepages": []
  },
  "https://github.com/snowtyler": {
   "author": "Tyler",
@@ -2385,17 +2795,32 @@
   "githubId": 1431570,
   "homepages": []
  },
+ "https://github.com/stephenrblake": {
+  "author": "stephenrblake",
+  "github": "https://github.com/stephenrblake",
+  "githubId": 6699864,
+  "homepages": []
+ },
  "https://github.com/steveji2021": {
   "author": "Starfield",
   "github": "https://github.com/steveji2021",
   "githubId": 88028845,
   "homepages": []
  },
+ "https://github.com/stilldialing": {
+  "author": "StillDialing",
+  "github": "https://github.com/StillDialing",
+  "githubId": 360165011,
+  "homepages": []
+ },
  "https://github.com/stoilms": {
   "author": "stoilms",
   "github": "https://github.com/stoilms",
   "githubId": 20355843,
-  "homepages": []
+  "homepages": [
+   "https://stoilms.com/"
+  ],
+  "twitter": "https://x.com/stoilms"
  },
  "https://github.com/stunning-dev": {
   "author": "Jona like it, code it",
@@ -2407,6 +2832,12 @@
   "author": "Suioio",
   "github": "https://github.com/Suioio",
   "githubId": 317938152,
+  "homepages": []
+ },
+ "https://github.com/sultansaad-dev": {
+  "author": "sultansaad-dev",
+  "github": "https://github.com/sultansaad-dev",
+  "githubId": 354785783,
   "homepages": []
  },
  "https://github.com/swiftexplorer567": {
@@ -2446,6 +2877,12 @@
   ],
   "twitter": "https://twitter.com/teknixstuff"
  },
+ "https://github.com/terru03": {
+  "author": "Terru03",
+  "github": "https://github.com/Terru03",
+  "githubId": 40764258,
+  "homepages": []
+ },
  "https://github.com/tetawaves": {
   "author": "xalejandro",
   "github": "https://github.com/tetawaves",
@@ -2467,8 +2904,9 @@
  "https://github.com/therealalpern": {
   "author": "TheRealAlperN",
   "github": "https://github.com/TheRealAlperN",
-  "githubId": 214890887,
-  "homepages": []
+  "githubId": null,
+  "homepages": [],
+  "renamedTo": "https://github.com/thevzai"
  },
  "https://github.com/therealgorgan": {
   "author": "therealgorgan",
@@ -2480,6 +2918,12 @@
   "author": "TheShadyRainbow4",
   "github": "https://github.com/TheShadyRainbow4",
   "githubId": 123858247,
+  "homepages": []
+ },
+ "https://github.com/thevzai": {
+  "author": "TheRealAlperN",
+  "github": "https://github.com/Thevzai",
+  "githubId": 214890887,
   "homepages": []
  },
  "https://github.com/tinodin": {
@@ -2626,6 +3070,14 @@
    "https://github.com/vampirakos/phone-panel-for-nectarlink"
   ]
  },
+ "https://github.com/vanomuradeli": {
+  "author": "Ivan Holik",
+  "github": "https://github.com/vanomuradeli",
+  "githubId": 67370463,
+  "homepages": [
+   "https://github.com/vanomuradeli/windhawk-mods"
+  ]
+ },
  "https://github.com/vashermc": {
   "author": "Vasher",
   "github": "https://github.com/VasherMC",
@@ -2639,6 +3091,12 @@
   "homepages": [
    "https://venasataa.github.io"
   ]
+ },
+ "https://github.com/veskomenas": {
+  "author": "Helgi",
+  "github": "https://github.com/Veskomenas",
+  "githubId": 61360544,
+  "homepages": []
  },
  "https://github.com/vicitacal": {
   "author": "Vitaliy",
@@ -2674,6 +3132,18 @@
    "https://github.com/VitalyTz/windhawk-taskbar-per-monitor-alignment"
   ]
  },
+ "https://github.com/vitalyvolkov87": {
+  "author": "VitalyVolkov87",
+  "github": "https://github.com/VitalyVolkov87",
+  "githubId": 136035565,
+  "homepages": []
+ },
+ "https://github.com/voide61": {
+  "author": "voide61",
+  "github": "https://github.com/voide61",
+  "githubId": 221621171,
+  "homepages": []
+ },
  "https://github.com/vt-idiot": {
   "author": "vt-idiot",
   "github": "https://github.com/vt-idiot",
@@ -2686,10 +3156,22 @@
   "githubId": 92376593,
   "homepages": []
  },
+ "https://github.com/wapply": {
+  "author": "Wapply",
+  "github": "https://github.com/Wapply",
+  "githubId": 88293580,
+  "homepages": []
+ },
  "https://github.com/wasixgamer": {
   "author": "WasiXGamer",
   "github": "https://github.com/wasixgamer",
   "githubId": 131463573,
+  "homepages": []
+ },
+ "https://github.com/wdhairyaa": {
+  "author": "wdhairyaa",
+  "github": "https://github.com/wdhairyaa",
+  "githubId": 196897576,
   "homepages": []
  },
  "https://github.com/webberlv": {
@@ -2823,6 +3305,12 @@
   "homepages": [
    "https://github.com/Yusseter/energy-saver-power-plan-link"
   ]
+ },
+ "https://github.com/yzqb": {
+  "author": "yzqb",
+  "github": "https://github.com/yzqb",
+  "githubId": 230473379,
+  "homepages": []
  },
  "https://github.com/zachvdev": {
   "author": "Zach Vaughn",
