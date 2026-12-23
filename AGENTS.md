@@ -110,6 +110,21 @@ Read the outcomes literally and quote them literally:
 Exit codes: 0 at least one cell resolved, 3 nothing could be checked, 2 usage error.
 Full documentation, evidence and limits: `docs/symbol-matrix.md`.
 
+## 4a. Finding msdl.microsoft.com links (Windows 7 SP1, 8.0, 8.1 x64)
+When you need a system binary from those versions, look it up; never build or guess a URL.
+```bash
+python3 -m awt.msdl uxtheme.dll                 # every archived Windows version
+python3 -m awt.msdl explorerframe --os win7     # win7, win8, win81
+python3 -m awt.msdl 'theme*' --json
+```
+Without a checkout, open `msdl-links/by_name/<first two letters>.md` (guide and raw URL:
+`msdl-links/README.md`).
+* Exit 3 means "not in the archives". Never report it as "does not exist in Windows".
+* `package_version` comes from the update package, not from the file's own properties.
+* `hash_conflict: true` means the listed SHA-256 may be wrong for that URL.
+* The links are PE files. The PDB URL must be read from the PE: see the guide.
+* For Windows 10/11 use the symbol matrix (section 4) instead.
+
 ## 4b. Never commit downloaded binaries or generated caches
 PEs, PDBs, winbindex payloads and parsed symbol indexes live in `.cache/` (git-ignored).
 Reference clones and the venv live in `.sandbox/` (git-ignored). Machine-specific matrix

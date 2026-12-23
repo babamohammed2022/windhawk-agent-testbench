@@ -2,6 +2,7 @@
 
 All URLs verified reachable from the sandbox on 2026-11-01 (HTTP 200 unless noted).
 
+- Microsoft symbol-server links for Windows 7/8/8.1 system files: [`msdl-links/README.md`](../msdl-links/README.md) (checked separately, November 2026)
 - Windhawk repository: https://github.com/ramensoftware/windhawk
 - Windhawk mods catalog: https://github.com/ramensoftware/windhawk-mods
 - Windhawk wiki (mod creation): https://github.com/ramensoftware/windhawk/wiki
